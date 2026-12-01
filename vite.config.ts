@@ -10,7 +10,10 @@ const extraHosts = (process.env.VITE_ALLOWED_HOSTS ?? '')
   .map((h) => h.trim())
   .filter(Boolean);
 
-export default defineConfig({
+export default defineConfig(({ command }) => ({
+  // A production build uses relative asset paths, so the same files work from
+  // any folder — GitHub Pages serves this app from /the-piano-app/.
+  base: command === 'build' ? './' : '/',
   plugins: [react()],
   server: {
     host: '0.0.0.0',
@@ -18,4 +21,4 @@ export default defineConfig({
     strictPort: true,
     ...(extraHosts.length ? { allowedHosts: extraHosts } : {}),
   },
-});
+}));
