@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../lib/audio';
-import { pieceRange, type Hand, type Note } from '../lib/model';
+import { isBlackKey, pieceRange, type Hand, type Note } from '../lib/model';
 import type { Course } from '../lib/courses';
 import { PieceHead } from './PieceHead';
 import { PracticePanel } from './PracticePanel';
@@ -10,6 +10,23 @@ import { StepsPanel } from './StepsPanel';
 import { TopBar } from './TopBar';
 import { usePlayback, type SoundMode } from './usePlayback';
 import type { HandSpan } from './Keyboard';
+
+/**
+ * The keys a step needs, widened out to whole octaves so the outermost notes
+ * are never jammed against the edge of the keyboard.
+ */
+function keyboardWindow(low: number, high: number, fallback: { low: number; high: number }) {
+  if (low > high) return fallback;
+  let lo = Math.max(21, low - 2);
+  let hi = Math.min(108, high + 2);
+  while (hi - lo < 24) {
+    if (lo > 24) lo -= 12;
+    else hi += 12;
+  }
+  while (lo > 21 && isBlackKey(lo)) lo -= 1;
+  while (hi < 108 && isBlackKey(hi)) hi += 1;
+  return { low: lo, high: hi };
+}
 
 function loadDone(storageKey: string): Set<string> {
   try {
@@ -40,6 +57,10 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
   const [selection, setSelection] = useState<BarRange | null>(null);
   const [countIn, setCountIn] = useState(true);
   const [sound, setSound] = useState<SoundMode>('notes');
+  /** the roll shows the step's own bars unless the player asks for the whole piece */
+  const [scoreScope, setScoreScope] = useState<'step' | 'piece'>('step');
+  /** the keyboard zooms to the keys this step uses, so the keys stay wide */
+  const [wholeKeys, setWholeKeys] = useState(false);
 
   const loopFrom = selection ? Math.min(selection.from, selection.to) : step.from;
   const loopTo = selection ? Math.max(selection.from, selection.to) : step.to;
@@ -60,17 +81,35 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
 
   const range = useMemo(() => pieceRange(piece), [piece]);
 
+  const keyRange = useMemo(() => {
+    if (wholeKeys) return range;
+    const start = Math.min(loopFrom, loopTo) - 1;
+    const end = Math.max(loopFrom, loopTo) - 1;
+    let low = 127;
+    let high = -1;
+    // one bar before the range too: a hand-picked loop is entered with it
+    for (let b = Math.max(0, start - 1); b <= end; b++) {
+      for (const n of piece.measures[b]?.notes ?? []) {
+        if (hands !== 'both' && n.hand !== hands) continue;
+        low = Math.min(low, n.midi);
+        high = Math.max(high, n.midi);
+      }
+    }
+    return keyboardWindow(low, high, range);
+  }, [wholeKeys, range, piece, loopFrom, loopTo, hands]);
+
   const spans = useMemo<HandSpan[]>(() => {
     const measure = piece.measures[currentBar];
     if (!measure) return [];
     const out: HandSpan[] = [];
     for (const h of ['L', 'R'] as Hand[]) {
+      if (hands !== 'both' && h !== hands) continue;
       const midis = measure.notes.filter((n) => n.hand === h).map((n) => n.midi);
       if (!midis.length) continue;
       out.push({ hand: h, low: Math.min(...midis), high: Math.max(...midis) });
     }
     return out;
-  }, [piece, currentBar]);
+  }, [piece, currentBar, hands]);
 
   // Moving to a step re-tunes the transport to how that step should be practised.
   useEffect(() => {
@@ -78,6 +117,7 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
     setBpm(step.bpm);
     setHands(step.hand);
     setSelection(null);
+    setScoreScope('step');
     goToBar(step.from - 1);
   }, [step.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -131,6 +171,15 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
     goToBar(step.from - 1);
   };
 
+  const changeScope = (next: 'step' | 'piece') => {
+    setScoreScope(next);
+    // a selection outside the step would leave the step-only roll with nothing to show
+    if (next === 'step' && selection && (selection.from < step.from || selection.to > step.to)) {
+      setSelection(null);
+      goToBar(step.from - 1);
+    }
+  };
+
   const handLabel = hands === 'both' ? 'both hands' : hands === 'L' ? 'left hand only' : 'right hand only';
   /* the bar can hold notes while the chosen hand has none — that is a rest too */
   const currentNotes = (piece.measures[currentBar]?.notes ?? []).filter(
@@ -173,6 +222,8 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
               to={step.to}
               sections={sectionMarks}
               selection={selection}
+              scope={scoreScope}
+              onScope={changeScope}
               onSelectBar={goToBar}
               onSelectRange={selectRange}
               onHearNote={hear}
@@ -203,10 +254,12 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
             onStepBar={stepBar}
             readout={readout}
             piece={piece}
-            range={range}
+            range={keyRange}
             spans={spans}
             activeMidis={activeMidis}
             noteLabel={noteLabel}
+            wholeKeys={wholeKeys}
+            setWholeKeys={setWholeKeys}
           />
         </div>
       </div>

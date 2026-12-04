@@ -32,6 +32,8 @@ export function PracticePanel({
   spans,
   activeMidis,
   noteLabel,
+  wholeKeys,
+  setWholeKeys,
 }: {
   step: Step;
   playing: boolean;
@@ -59,6 +61,8 @@ export function PracticePanel({
   spans: HandSpan[];
   activeMidis: Map<number, { hand: Hand; finger?: number }>;
   noteLabel: (midi: number) => string;
+  wholeKeys: boolean;
+  setWholeKeys: (whole: boolean) => void;
 }) {
   return (
     <section className="panel practice-panel">
@@ -88,9 +92,8 @@ export function PracticePanel({
       <div className="now-playing">
         <span className={`dot ${playing ? 'is-live' : ''} ${countingIn ? 'is-counting' : ''}`} />
         {countingIn ? <span className="counting">count-in</span> : null}
-        <span>
-          bar {currentBar + 1}: {readout}
-        </span>
+        <span className="now-bar">bar {currentBar + 1}</span>
+        <span className={`now-notes ${readout === 'rest' ? 'is-rest' : ''}`}>{readout}</span>
       </div>
 
       <Keyboard
@@ -112,6 +115,19 @@ export function PracticePanel({
         <span className="legend-hint">
           the number on a key is the finger the line expects · click any key to hear it
         </span>
+        <button
+          type="button"
+          className={`chip-toggle ${wholeKeys ? 'is-on' : ''}`}
+          onClick={() => setWholeKeys(!wholeKeys)}
+          aria-pressed={wholeKeys}
+          title={
+            wholeKeys
+              ? 'Zoom back in to just the keys this step uses'
+              : 'Show every key the whole piece uses; the keys get narrower'
+          }
+        >
+          {wholeKeys ? 'whole range' : 'step range'}
+        </button>
       </div>
     </section>
   );
