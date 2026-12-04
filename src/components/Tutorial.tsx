@@ -44,7 +44,7 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
   const loopFrom = selection ? Math.min(selection.from, selection.to) : step.from;
   const loopTo = selection ? Math.max(selection.from, selection.to) : step.to;
 
-  const { playing, countingIn, currentBar, goToBar, activeIds, activeMidis, start, stop, getBeat } = usePlayback(
+  const { playing, countingIn, passes, currentBar, goToBar, activeIds, activeMidis, start, stop, getBeat } = usePlayback(
     piece,
     {
       bpm,
@@ -98,12 +98,13 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
     [course.storageKey],
   );
 
-  // Reaching the end of the step's bars counts as having played it.
+  // A full pass of the step's bars counts as having played it — the loop wraps
+  // rather than stopping, so waiting for playback to end would never tick it.
   const wasPlaying = useRef(false);
   useEffect(() => {
-    if (wasPlaying.current && !playing && currentBar >= step.to - 1) markDone(step.id);
+    if (passes > 0 || (wasPlaying.current && !playing && currentBar >= step.to - 1)) markDone(step.id);
     wasPlaying.current = playing;
-  }, [playing, currentBar, step.id, step.to, markDone]);
+  }, [passes, playing, currentBar, step.id, step.to, markDone]);
 
   const hear = useCallback((note: Note) => {
     engine.note(note.midi, engine.now(), 0.9, 0.8);
@@ -131,13 +132,11 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
   };
 
   const handLabel = hands === 'both' ? 'both hands' : hands === 'L' ? 'left hand only' : 'right hand only';
-  const currentNotes = piece.measures[currentBar]?.notes ?? [];
-  const readout = currentNotes.length
-    ? currentNotes
-        .filter((n) => hands === 'both' || n.hand === hands)
-        .map((n) => noteLabel(n.midi))
-        .join(' ')
-    : 'rest';
+  /* the bar can hold notes while the chosen hand has none — that is a rest too */
+  const currentNotes = (piece.measures[currentBar]?.notes ?? []).filter(
+    (n) => hands === 'both' || n.hand === hands,
+  );
+  const readout = currentNotes.length ? currentNotes.map((n) => noteLabel(n.midi)).join(' ') : 'rest';
 
   return (
     <div className="app">

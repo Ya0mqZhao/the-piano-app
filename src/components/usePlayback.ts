@@ -33,6 +33,8 @@ type StartOpts = { countIn?: boolean; leadIn?: boolean };
 export function usePlayback(piece: Piece, opts: Options) {
   const [playing, setPlaying] = useState(false);
   const [countingIn, setCountingIn] = useState(false);
+  /** how many full passes of the current range have been heard */
+  const [passes, setPasses] = useState(0);
   const [currentBar, setCurrentBar] = useState(0);
   const [activeIds, setActiveIds] = useState<Set<string>>(() => new Set());
   const [activeMidis, setActiveMidis] = useState<ActiveKeys>(() => new Map());
@@ -80,6 +82,9 @@ export function usePlayback(piece: Piece, opts: Options) {
   const seqOffset = useRef(0);
   const lastIds = useRef('');
   const lastBar = useRef(0);
+  /** audio time the count-in hands over to the music, and how many beats it was */
+  const countEnd = useRef(0);
+  const countBeatsRef = useRef(0);
   const bpbRef = useRef(piece.beatsPerBar);
   const bpmRef = useRef(opts.bpm);
   const startRef = useRef<(bar: number, o?: StartOpts) => void>(() => {});
@@ -93,6 +98,7 @@ export function usePlayback(piece: Piece, opts: Options) {
     engine.stopAll();
     setPlaying(false);
     setCountingIn(false);
+    setPasses(0);
     setActiveIds(new Set());
     setActiveMidis(new Map());
     lastIds.current = '';
@@ -130,6 +136,8 @@ export function usePlayback(piece: Piece, opts: Options) {
       const base = engine.play(s.events, from, { silent: sound === 'click', delay: countBeats * spb, until });
       audioStart.current = base;
       seqOffset.current = from;
+      countEnd.current = base;
+      countBeatsRef.current = countBeats;
 
       if (countBeats) {
         for (let i = 0; i < countBeats; i++) engine.tick(base - countBeats * spb + i * spb, i === 0);
@@ -157,7 +165,7 @@ export function usePlayback(piece: Piece, opts: Options) {
         const loopFromNow = loopFromRef.current;
         const scopeEnd = passEnd.current;
 
-        const counting = t < seqOffset.current - 0.001;
+        const counting = countBeatsRef.current > 0 && engine.now() < countEnd.current;
         if (counting !== countingRef.current) {
           countingRef.current = counting;
           setCountingIn(counting);
@@ -165,10 +173,12 @@ export function usePlayback(piece: Piece, opts: Options) {
 
         if (t >= scopeEnd) {
           if (loopFromNow != null) {
+            setPasses((n) => n + 1);
             startRef.current(Math.max(0, loopFromNow - 1), { countIn: false, leadIn: false });
             return;
           }
           stop();
+          setPasses((n) => n + 1);
           return;
         }
 
@@ -249,5 +259,5 @@ export function usePlayback(piece: Piece, opts: Options) {
     return bar * bpb + within * (bpmRef.current / 60);
   }, []);
 
-  return { playing, countingIn, currentBar, goToBar, activeIds, activeMidis, start, stop, getBeat };
+  return { playing, countingIn, passes, currentBar, goToBar, activeIds, activeMidis, start, stop, getBeat };
 }
