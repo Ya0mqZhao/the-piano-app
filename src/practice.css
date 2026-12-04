@@ -1,0 +1,78 @@
+/* Practice extras: count-in, click track and bar-range loops.
+   Kept in its own sheet so the main one stays as it was; it is imported after
+   styles.css, so the overrides here win. */
+
+.transport {
+  display: block;
+}
+
+.transport-row {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.transport-row + .transport-row {
+  margin-top: 12px;
+}
+
+.chip-clear {
+  background: none;
+  border: none;
+  padding: 0 2px;
+  margin-left: -6px;
+  font-size: 11.5px;
+  color: var(--muted-2);
+  text-decoration: underline;
+  text-decoration-color: var(--line);
+  text-underline-offset: 3px;
+}
+
+.chip-clear:hover {
+  color: var(--text);
+  text-decoration-color: currentColor;
+}
+
+.transport-note {
+  font-size: 11.5px;
+  color: var(--muted-2);
+  letter-spacing: 0.01em;
+}
+
+/* the bars dragged out in the score, waiting to be looped */
+.roll-sel {
+  position: absolute;
+  top: -15px;
+  bottom: 0;
+  border-radius: 6px;
+  background: rgba(255, 179, 92, 0.1);
+  border: 1px dashed rgba(255, 179, 92, 0.55);
+  pointer-events: none;
+  z-index: 2;
+}
+
+.roll-sel.is-dragging {
+  background: rgba(255, 179, 92, 0.16);
+  border-style: solid;
+}
+
+.dot.is-counting {
+  background: var(--l);
+  box-shadow: 0 0 0 4px var(--l-soft);
+}
+
+.now-playing .counting {
+  color: var(--l);
+  letter-spacing: 0.04em;
+}
+
+@media (max-width: 760px) {
+  .transport-row {
+    gap: 12px;
+  }
+
+  .transport-note {
+    display: none;
+  }
+}

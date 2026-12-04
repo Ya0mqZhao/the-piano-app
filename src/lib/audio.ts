@@ -9,6 +9,8 @@ export class PianoEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
   private active: Array<{ osc: OscillatorNode[]; gain: GainNode; start: number }> = [];
+  /** scheduled metronome/count-in clicks, so Stop can silence ones still to come */
+  private clicks: OscillatorNode[] = [];
 
   private ensure(): AudioContext {
     if (!this.ctx) {
@@ -82,11 +84,14 @@ export class PianoEngine {
 
   /**
    * Play a pre-built note list, starting `from` seconds into the sequence.
+   * `delay` pushes the music later on the audio clock so a count-in can run
+   * first; `silent` schedules nothing, so the click can play on its own.
    * Returns the audio-clock time that sequence time `from` corresponds to.
    */
-  play(events: PlayEvent[], from = 0): number {
+  play(events: PlayEvent[], from = 0, opts: { silent?: boolean; delay?: number } = {}): number {
     const ctx = this.ensure();
-    const base = ctx.currentTime + 0.08;
+    const base = ctx.currentTime + 0.08 + Math.max(0, opts.delay ?? 0);
+    if (opts.silent) return base;
     for (const ev of events) {
       if (ev.time + ev.duration < from - 0.02) continue;
       const offset = Math.max(0, ev.time - from);
@@ -95,7 +100,7 @@ export class PianoEngine {
     return base;
   }
 
-  /** A short click so the player can find the beat before a bar. */
+  /** A short click: the count-in and the metronome, accented on the downbeat. */
   tick(when: number, accent = false): void {
     const ctx = this.ensure();
     const t = Math.max(when, ctx.currentTime);
@@ -104,17 +109,27 @@ export class PianoEngine {
     osc.type = 'triangle';
     osc.frequency.value = accent ? 1600 : 1150;
     g.gain.setValueAtTime(0, t);
-    g.gain.linearRampToValueAtTime(accent ? 0.11 : 0.06, t + 0.003);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.07);
+    g.gain.linearRampToValueAtTime(accent ? 0.17 : 0.09, t + 0.003);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.08);
     osc.connect(g);
     g.connect(this.master!);
     osc.start(t);
-    osc.stop(t + 0.1);
+    osc.stop(t + 0.12);
+    this.clicks.push(osc);
+    if (this.clicks.length > 600) this.clicks.splice(0, this.clicks.length - 600);
   }
 
   stopAll(): void {
     if (!this.ctx) return;
     const t = this.ctx.currentTime;
+    for (const c of this.clicks) {
+      try {
+        c.stop(t);
+      } catch {
+        /* already stopped */
+      }
+    }
+    this.clicks = [];
     for (const a of this.active) {
       try {
         a.gain.gain.cancelScheduledValues(t);
