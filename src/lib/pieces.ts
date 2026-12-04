@@ -1,6 +1,6 @@
-/** The two pieces the app offers, and what is actually known about each. */
+/** The pieces the app offers, and what is actually known about each. */
 
-export type PieceId = 'maple-leaf-rag' | 'il-porco-rosso';
+export type PieceId = 'maple-leaf-rag' | 'il-porco-rosso' | 'alla-turca';
 
 export type PieceCard = {
   id: PieceId;
@@ -39,6 +39,28 @@ export const PIECE_CARDS: PieceCard[] = [
     ],
   },
   {
+    id: 'alla-turca',
+    title: 'Alla Turca',
+    composer: 'W. A. Mozart · Sonata in A, K. 331',
+    exam: 'ABRSM Grade 8 · 2025 & 2026 · List A, No. 1',
+    blurb:
+      'The third movement of K. 331: an A-minor rondo that keeps breaking into march, with the Turkish episode in A major and its drumming repeated chords. The syllabus asks for it “with first, third and final repeat”, so those repeats stay in.',
+    meta: 'A minor · 2/4 · 127 bars · 2:45 on ABRSM’s recording',
+    ready: false,
+    pending:
+      'Sourced, not yet built. Mozart is public domain, so I already have the Mutopia engraving parsed into 127 bars of note data — what is missing is the section map and the step briefs, which I want to take from the engraving rather than guess. Nothing to send me for this one.',
+    links: [
+      {
+        label: 'ABRSM’s own recording · 2:45',
+        href: 'https://abrsm.ffm.to/pianoexampieces20252026abrsmgrade8',
+      },
+      {
+        label: 'Public-domain score (Mutopia, KV 331)',
+        href: 'https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=108',
+      },
+    ],
+  },
+  {
     id: 'il-porco-rosso',
     title: 'il porco rosso',
     composer: 'Joe Hisaishi · from Porco Rosso',
@@ -48,7 +70,7 @@ export const PIECE_CARDS: PieceCard[] = [
     meta: 'A major · 4 pages · 3:26 on ABRSM’s recording',
     ready: false,
     pending:
-      'The notes aren’t in yet. Unlike the Joplin there is no public-domain edition of this piece — it is still in copyright with the publisher, so I can’t transcribe it from an open score the way I could the 1899 rag. Send me the four exam-book pages and I’ll turn them into the same hand-by-hand steps.',
+      'The notes aren’t in yet. Unlike the Joplin and the Mozart there is no public-domain edition of this piece — it is still in copyright with the publisher, so I can’t transcribe it from an open score. Send me the four exam-book pages and I’ll turn them into the same hand-by-hand steps.',
     links: [
       {
         label: 'Performance of the Grade 8 version you linked',
