@@ -64,19 +64,31 @@ export const PIECE_CARDS: PieceCard[] = [
     composer: 'Joe Hisaishi · from Porco Rosso',
     exam: 'ABRSM Grade 8 · 2025 & 2026 · List B, No. 2',
     blurb:
-      'Hisaishi’s theme in the exam’s four-page arrangement: a slow A-major melody carried over a freely unfolding, dense texture that runs from A3 up to F♯6 — the most “film” of the Grade 8 pieces.',
-    meta: 'A major · 4 pages · 3:26 on ABRSM’s recording',
+      'Hisaishi’s Porco Rosso theme — the tune the film’s soundtrack calls “Bygone Days”, which he later recorded as a piano solo under this title — in the exam’s four-page arrangement: a slow A-major melody carried over a freely unfolding, dense texture that runs from A3 up to F♯6, the most “film” of the Grade 8 pieces.',
+    meta: 'A major · 4 pages · 3:16 in ABRSM’s own performance',
     ready: false,
     pending:
-      'The notes aren’t in yet. Unlike the Joplin and the Mozart there is no public-domain edition of this piece — it is still in copyright with the publisher, so I can’t transcribe it from an open score. Send me the four exam-book pages and I’ll turn them into the same hand-by-hand steps.',
+      'The notes aren’t in yet, and unlike the Joplin and the Mozart this one can’t be rebuilt from an open score: the four pages are a licensed edition — © Studio Ghibli and Warner Chappell, printed by ABRSM for the syllabus — and the only copies online are that edition and unauthorised uploads. Photograph your own four pages and I’ll turn them into the same hand-by-hand steps.',
     links: [
       {
-        label: 'Performance of the Grade 8 version you linked',
+        label: 'ABRSM’s own performance, Luis Parés · 3:16',
+        href: 'https://youtu.be/bjhHrzqpHjg',
+      },
+      {
+        label: 'Hampstead Piano Academy performance · 3:31',
         href: 'https://youtu.be/sZk1MGpX-Xk',
       },
       {
-        label: 'ABRSM’s own recording · 3:26',
-        href: 'https://abrsm.ffm.to/pianoexampieces20252026abrsmgrade8',
+        label: 'Slow practice-tempo run-through',
+        href: 'https://www.youtube.com/watch?v=Kn0gnfNo0Iw',
+      },
+      {
+        label: 'ABRSM Teacher Hub: lesson ideas',
+        href: 'https://teacherhub.abrsm.org/course/view.php?id=167',
+      },
+      {
+        label: 'The four pages themselves (Hal Leonard, digital)',
+        href: 'https://www.sheetmusicplus.com/en/product/il-porco-rosso-grade-8-list-b2-from-the-abrsm-piano-syllabus-2025-2026-22782354.html',
       },
     ],
   },
