@@ -8,6 +8,7 @@
 import type { Course, CourseMeta } from './courses';
 import type { Section, Step } from './tutorial';
 import { recognizeSheet, type OmrResult } from './omr';
+import type { Piece } from './model';
 
 export type Pixels = { data: Uint8ClampedArray; width: number; height: number };
 
@@ -50,10 +51,22 @@ export function readPage(pixels: Pixels): OmrResult {
 
 const CHUNK = 4;
 
-/** Wrap a recognised page in the same course shape the built-in pieces use. */
-export function photoCourse(result: OmrResult, name: string): Course {
-  const piece = result.piece;
-  const bars = piece.measures.length;
+/**
+ * Wrap one or more recognised pages in the same course shape the built-in
+ * pieces use. Bars run straight on from page to page, so four photographs
+ * become one piece rather than four.
+ */
+export function photoCourse(pages: OmrResult[], name: string): Course {
+  const measures = pages.flatMap((p) => p.piece.measures);
+  const bars = measures.length;
+  const key = pages.find((p) => p.piece.key !== 'C')?.piece.key ?? pages[0]?.piece.key ?? 'C';
+  const beatsPerBar = pages[0]?.piece.beatsPerBar ?? 4;
+
+  const piece: Piece = { title: name, source: 'photo', key, beatsPerBar, measures };
+
+  const staffs = pages.reduce((n, p) => n + p.stats.staffs, 0);
+  const noteheads = pages.reduce((n, p) => n + p.stats.noteheads, 0);
+  const confidence = pages.length ? pages.reduce((n, p) => n + p.confidence, 0) / pages.length : 0;
 
   const sections: Section[] = [];
   const steps: Step[] = [];
@@ -61,11 +74,11 @@ export function photoCourse(result: OmrResult, name: string): Course {
   for (let from = 1; from <= bars; from += CHUNK) {
     const to = Math.min(bars, from + CHUNK - 1);
     const id = `photo-${from}`;
-    const name = `Bars ${from}–${to}`;
+    const label = `Bars ${from}–${to}`;
 
     sections.push({
       id,
-      name,
+      name: label,
       from,
       to,
       tip: `Bars ${from}–${to} as the reader found them. Check the accidentals and any note it left out against your own copy before you commit them to memory — a photographed page is a starting point, not an edition.`,
@@ -78,7 +91,7 @@ export function photoCourse(result: OmrResult, name: string): Course {
     steps.push({
       id,
       sectionId: id,
-      title: name,
+      title: label,
       from,
       to,
       hand: 'both',
@@ -93,13 +106,11 @@ export function photoCourse(result: OmrResult, name: string): Course {
     year: 'photo',
     grade: 'Your score',
     syllabus: 'read in the browser',
-    list: `${bars} bar${bars === 1 ? '' : 's'}`,
-    edition: `${result.stats.staffs} staves · ${result.stats.noteheads} noteheads · ${Math.round(
-      result.confidence * 100,
-    )}% confident`,
-    keyLabel: piece.key,
-    time: `${piece.beatsPerBar}/4`,
-    beatsPerBar: piece.beatsPerBar,
+    list: `${bars} bar${bars === 1 ? '' : 's'}${pages.length > 1 ? ` · ${pages.length} pages` : ''}`,
+    edition: `${staffs} staves · ${noteheads} noteheads · ${Math.round(confidence * 100)}% confident`,
+    keyLabel: key,
+    time: `${beatsPerBar}/4`,
+    beatsPerBar,
     bars,
     performanceBpm: 72,
     recording: 'set your own',
@@ -112,7 +123,7 @@ export function photoCourse(result: OmrResult, name: string): Course {
     sections,
     steps,
     build: () => piece,
-    noteLabel: labelFor(piece.key),
+    noteLabel: labelFor(key),
     storageKey: 'photo-tutorial-progress',
   };
 }
