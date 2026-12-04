@@ -34,7 +34,7 @@ export function SheetReader({ onOpen }: { onOpen: (course: Course) => void }) {
   const warnings = pages.length ? usefulWarnings(pages[pages.length - 1].warnings) : [];
 
   const handle = async (file: File | undefined, index: number | null) => {
-    if (!file) return;
+    if (!file || busy) return;
     setError(null);
 
     if (!file.type.startsWith('image/')) {
@@ -115,7 +115,7 @@ export function SheetReader({ onOpen }: { onOpen: (course: Course) => void }) {
         <div className="reader-result">
           <p className="reader-stats">
             <span>
-              <strong>{bars}</strong> bars
+              <strong>{bars}</strong> bar{bars === 1 ? '' : 's'}
             </span>
             <span>
               <strong>{notes}</strong> notes
