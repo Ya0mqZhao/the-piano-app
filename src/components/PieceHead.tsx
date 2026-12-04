@@ -8,10 +8,12 @@ export function PieceHead({ meta }: { meta: CourseMeta }) {
       </span>
       <h1>{meta.title}</h1>
       <p className="piece-byline">
-        {meta.composer} · {meta.year} · {meta.keyLabel} · {meta.time} · target {meta.performanceBpm} bpm (ABRSM
-        recording {meta.recording})
+        {meta.composer} · {meta.year} · {meta.keyLabel} · {meta.time} · target {meta.performanceBpm} bpm (
+        {meta.recordingLabel ?? 'ABRSM recording'} {meta.recording})
       </p>
-      <p className="piece-source">Exam edition: {meta.edition}</p>
+      <p className="piece-source">
+        {meta.editionLabel ?? 'Exam edition'}: {meta.edition}
+      </p>
     </section>
   );
 }
