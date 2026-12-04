@@ -1,0 +1,88 @@
+import { engine } from '../lib/audio';
+import type { Hand, Piece } from '../lib/model';
+import type { Step } from '../lib/tutorial';
+import { Keyboard, type HandSpan } from './Keyboard';
+import { Transport } from './Transport';
+
+export function PracticePanel({
+  step,
+  playing,
+  onToggle,
+  bpm,
+  setBpm,
+  hands,
+  setHands,
+  loop,
+  setLoop,
+  currentBar,
+  onStepBar,
+  readout,
+  piece,
+  range,
+  spans,
+  activeMidis,
+}: {
+  step: Step;
+  playing: boolean;
+  onToggle: () => void;
+  bpm: number;
+  setBpm: (bpm: number) => void;
+  hands: 'both' | Hand;
+  setHands: (hands: 'both' | Hand) => void;
+  loop: boolean;
+  setLoop: (loop: boolean) => void;
+  currentBar: number;
+  onStepBar: (delta: number) => void;
+  readout: string;
+  piece: Piece;
+  range: { low: number; high: number };
+  spans: HandSpan[];
+  activeMidis: Map<number, { hand: Hand; finger?: number }>;
+}) {
+  return (
+    <section className="panel practice-panel">
+      <Transport
+        playing={playing}
+        onToggle={onToggle}
+        bpm={bpm}
+        setBpm={setBpm}
+        targetBpm={step.bpm}
+        hands={hands}
+        setHands={setHands}
+        loop={loop}
+        setLoop={setLoop}
+        currentBar={currentBar}
+        from={step.from}
+        to={step.to}
+        onStepBar={onStepBar}
+      />
+
+      <div className="now-playing">
+        <span className={`dot ${playing ? 'is-live' : ''}`} />
+        <span>
+          bar {currentBar + 1}: {readout}
+        </span>
+      </div>
+
+      <Keyboard
+        low={range.low}
+        high={range.high}
+        active={activeMidis}
+        spans={spans}
+        onPress={(midi: number) => engine.note(midi, engine.now(), 0.9, 0.7)}
+      />
+
+      <div className="legend">
+        <span className="legend-item">
+          <i className="swatch R" /> right hand
+        </span>
+        <span className="legend-item">
+          <i className="swatch L" /> left hand
+        </span>
+        <span className="legend-hint">
+          the number on a key is the finger the line expects · click any key to hear it
+        </span>
+      </div>
+    </section>
+  );
+}
