@@ -5,6 +5,8 @@ type SectionMark = { name: string; from: number; to: number };
 
 export type BarRange = { from: number; to: number };
 
+export type ScoreScope = 'step' | 'piece';
+
 type Props = {
   piece: Piece;
   currentBar: number;
@@ -19,6 +21,9 @@ type Props = {
   sections: SectionMark[];
   /** bars the player dragged out to loop, if any */
   selection: BarRange | null;
+  /** how much of the piece the roll draws: the step's bars, or all of them */
+  scope: ScoreScope;
+  onScope: (scope: ScoreScope) => void;
   onSelectBar: (index: number) => void;
   onSelectRange: (range: BarRange) => void;
   onHearNote: (note: Note) => void;
@@ -37,6 +42,8 @@ export function ScoreStrip({
   to,
   sections,
   selection,
+  scope,
+  onScope,
   onSelectBar,
   onSelectRange,
   onHearNote,
@@ -49,54 +56,82 @@ export function ScoreStrip({
   const down = useRef<{ bar: number; x: number; moved: boolean } | null>(null);
   const [drag, setDrag] = useState<BarRange | null>(null);
 
+  const bars = Math.max(1, piece.measures.length);
+  const firstBar = scope === 'step' ? Math.max(0, Math.min(bars - 1, from - 1)) : 0;
+  const lastBar = scope === 'step' ? Math.max(firstBar, Math.min(bars - 1, to - 1)) : bars - 1;
+  const count = lastBar - firstBar + 1;
+  const bpb = piece.beatsPerBar;
+  const windowBeats = count * bpb;
+
+  // Only the pitches that actually appear in the visible bars get a lane, so a
+  // short step does not have to share its height with the whole piece's range.
   const lanes = useMemo(() => {
     const set = new Set<number>();
-    for (const m of piece.measures) for (const n of m.notes) set.add(n.diatonic);
+    for (let b = firstBar; b <= lastBar; b++) {
+      for (const n of piece.measures[b]?.notes ?? []) {
+        if (hand !== 'both' && n.hand !== hand) continue;
+        set.add(n.diatonic);
+      }
+    }
+    if (!set.size) {
+      for (let b = firstBar; b <= lastBar; b++) {
+        for (const n of piece.measures[b]?.notes ?? []) set.add(n.diatonic);
+      }
+    }
     return [...set].sort((a, b) => b - a);
-  }, [piece]);
+  }, [piece, firstBar, lastBar, hand]);
 
-  const laneH = Math.max(7, Math.min(15, Math.round(380 / Math.max(1, lanes.length))));
+  const laneH = Math.max(
+    scope === 'step' ? 10 : 7,
+    Math.min(scope === 'step' ? 20 : 15, Math.round(400 / Math.max(1, lanes.length))),
+  );
   const gridH = lanes.length * laneH;
 
-  const bars = Math.max(1, piece.measures.length);
-  const bpb = piece.beatsPerBar;
-  const totalBeats = bars * bpb;
-  const pct = (beats: number) => `${(beats / totalBeats) * 100}%`;
+  const shownNotes = useMemo(() => {
+    let n = 0;
+    for (let b = firstBar; b <= lastBar; b++) {
+      for (const note of piece.measures[b]?.notes ?? []) if (hand === 'both' || note.hand === hand) n += 1;
+    }
+    return n;
+  }, [piece, firstBar, lastBar, hand]);
+
+  const pct = (beats: number) => `${(Math.max(0, Math.min(windowBeats, beats)) / windowBeats) * 100}%`;
+  const position = (bar: number) => `${((bar - firstBar) / count) * 100}%`;
 
   // The playhead rides the audio clock, so it crosses the notes as they sound.
   useEffect(() => {
     const el = headRef.current;
     if (!el) return;
     if (!playing) {
-      el.style.left = pct(currentBar * bpb);
+      el.style.left = pct((currentBar - firstBar) * bpb);
       return;
     }
     let raf = 0;
     const tick = () => {
-      const beat = Math.max(0, Math.min(totalBeats, getBeat()));
-      el.style.left = pct(beat);
+      el.style.left = pct(getBeat() - firstBar * bpb);
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(raf);
-  }, [playing, getBeat, currentBar, bpb, totalBeats]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [playing, getBeat, currentBar, bpb, firstBar, windowBeats]);
 
   // Keep the bar being practised on screen.
   useEffect(() => {
     const sc = scrollRef.current;
     const roll = rollRef.current;
     if (!sc || !roll) return;
-    const barW = roll.clientWidth / bars;
-    const target = currentBar * barW - sc.clientWidth / 2 + barW / 2;
+    const barW = roll.clientWidth / count;
+    const target = (currentBar - firstBar) * barW - sc.clientWidth / 2 + barW / 2;
     sc.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
-  }, [currentBar, bars, from]);
+  }, [currentBar, count, firstBar, from]);
 
   const barAt = (clientX: number) => {
     const el = gridRef.current;
-    if (!el) return 0;
+    if (!el) return firstBar;
     const rect = el.getBoundingClientRect();
     const rx = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
-    return Math.floor(rx * bars);
+    return Math.max(firstBar, Math.min(lastBar, firstBar + Math.floor(rx * count)));
   };
 
   const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -107,7 +142,7 @@ export function ScoreStrip({
     try {
       gridRef.current?.setPointerCapture(e.pointerId);
     } catch {
-      /* no active pointer to capture: dragging still works inside the roll */
+      /* no active pointer to capture: the drag still works inside the roll */
     }
   };
 
@@ -136,32 +171,55 @@ export function ScoreStrip({
   };
 
   const highlighted = drag ?? selection;
-  const hlFrom = highlighted ? Math.min(highlighted.from, highlighted.to) : 0;
-  const hlTo = highlighted ? Math.max(highlighted.from, highlighted.to) : 0;
+  const hlFrom = highlighted ? Math.max(firstBar + 1, Math.min(highlighted.from, highlighted.to)) : 0;
+  const hlTo = highlighted ? Math.min(lastBar + 1, Math.max(highlighted.from, highlighted.to)) : 0;
+  const focusFrom = Math.max(firstBar + 1, from);
+  const focusTo = Math.min(lastBar + 1, to);
 
   return (
-    <div className="score">
+    <div className={`score ${scope === 'step' ? 'is-step' : ''}`}>
+      <div className="score-head">
+        <div className="segmented" role="group" aria-label="score range">
+          <button type="button" className={scope === 'step' ? 'is-active' : ''} onClick={() => onScope('step')}>
+            this step
+          </button>
+          <button type="button" className={scope === 'piece' ? 'is-active' : ''} onClick={() => onScope('piece')}>
+            whole piece
+          </button>
+        </div>
+        <span className="score-head-note">
+          {hand === 'both' ? `${shownNotes} notes` : `${hand === 'L' ? 'left' : 'right'} hand only`} · bars{' '}
+          {firstBar + 1}–{lastBar + 1}
+        </span>
+      </div>
+
       <div className="roll-wrap" ref={scrollRef}>
-        <div className="roll" ref={rollRef} style={{ minWidth: `${Math.max(460, bars * 104)}px` }}>
+        <div className="roll" ref={rollRef} style={{ minWidth: `${Math.max(460, count * (scope === 'step' ? 120 : 96))}px` }}>
           <div className="roll-inner">
             <div className="roll-labels">
-              {sections.map((s) => (
-                <span key={s.name + s.from} className="roll-section-label" style={{ left: `${((s.from - 1) / bars) * 100}%` }}>
-                  {s.name}
-                </span>
-              ))}
+              {sections
+                .filter((s) => s.from - 1 >= firstBar && s.from - 1 <= lastBar)
+                .map((s) => (
+                  <span key={s.name + s.from} className="roll-section-label" style={{ left: position(s.from - 1) }}>
+                    {s.name}
+                  </span>
+                ))}
             </div>
 
             <div className="roll-head">
-              {piece.measures.map((_, i) => (
-                <span
-                  key={i}
-                  className={`roll-num ${i === currentBar ? 'is-current' : ''} ${i < from - 1 || i > to - 1 ? 'is-out' : ''}`}
-                  style={{ left: `${(i / bars) * 100}%` }}
-                >
-                  {i + 1}
-                </span>
-              ))}
+              {piece.measures.map((_, i) =>
+                i < firstBar || i > lastBar ? null : (
+                  <span
+                    key={i}
+                    className={`roll-num ${i === currentBar ? 'is-current' : ''} ${
+                      i < from - 1 || i > to - 1 ? 'is-out' : ''
+                    }`}
+                    style={{ left: position(i) }}
+                  >
+                    {i + 1}
+                  </span>
+                ),
+              )}
             </div>
 
             <div
@@ -171,53 +229,59 @@ export function ScoreStrip({
                 height: `${gridH}px`,
                 backgroundImage:
                   'linear-gradient(to right, rgba(255,255,255,0.07) 1px, transparent 1px), repeating-linear-gradient(to bottom, rgba(255,255,255,0.03) 0 1px, transparent 1px)',
-                backgroundSize: `${100 / totalBeats}% 100%, 100% ${laneH}px`,
+                backgroundSize: `${100 / windowBeats}% 100%, 100% ${laneH}px`,
               }}
               onPointerDown={onPointerDown}
               onPointerMove={onPointerMove}
               onPointerUp={onPointerUp}
               onPointerCancel={onPointerCancel}
             >
-              <div
-                className="roll-focus"
-                style={{ left: `${((from - 1) / bars) * 100}%`, width: `${((to - from + 1) / bars) * 100}%` }}
-              />
+              {focusTo >= focusFrom && (
+                <div
+                  className="roll-focus"
+                  style={{ left: position(focusFrom - 1), width: `${((focusTo - focusFrom + 1) / count) * 100}%` }}
+                />
+              )}
 
-              {highlighted && (
+              {highlighted && hlTo >= hlFrom && (
                 <div
                   className={`roll-sel ${drag ? 'is-dragging' : ''}`}
-                  style={{ left: `${((hlFrom - 1) / bars) * 100}%`, width: `${((hlTo - hlFrom + 1) / bars) * 100}%` }}
+                  style={{ left: position(hlFrom - 1), width: `${((hlTo - hlFrom + 1) / count) * 100}%` }}
                 />
               )}
 
               {piece.measures.map((_, i) =>
-                i === 0 ? null : (
+                i <= firstBar || i > lastBar ? null : (
                   <div
                     key={`bar-${i}`}
                     className={`roll-barl ${sections.some((s) => s.from - 1 === i) ? 'is-section' : ''}`}
-                    style={{ left: `${(i / bars) * 100}%` }}
+                    style={{ left: position(i) }}
                   />
                 ),
               )}
 
-              {piece.measures.map((measure, bar) =>
-                measure.notes.map((n) => {
+              {Array.from({ length: count }, (_, offset) => firstBar + offset).map((bar) =>
+                (piece.measures[bar]?.notes ?? []).map((n) => {
+                  // one hand at a time is the whole method: the other hand's notes
+                  // are simply not drawn, which is most of the clutter gone
+                  if (hand !== 'both' && n.hand !== hand) return null;
                   const lane = lanes.indexOf(n.diatonic);
                   const active = activeIds.has(n.id);
                   const outside = bar < from - 1 || bar > to - 1;
-                  const wrongHand = hand !== 'both' && n.hand !== hand;
                   const inSelection = highlighted ? bar + 1 >= hlFrom && bar + 1 <= hlTo : false;
                   return (
                     <button
                       key={n.id}
                       type="button"
                       tabIndex={-1}
-                      className={`note-chip ${n.hand} ${active ? 'is-on' : ''} ${outside ? 'is-out' : ''} ${wrongHand ? 'is-muted' : ''} ${inSelection ? 'is-sel' : ''}`}
+                      className={`note-chip ${n.hand} ${active ? 'is-on' : ''} ${outside ? 'is-out' : ''} ${
+                        inSelection ? 'is-sel' : ''
+                      }`}
                       style={{
-                        left: pct(bar * bpb + n.beat),
-                        width: `calc(${(Math.min(n.duration, bpb - n.beat) / totalBeats) * 100}% - 1px)`,
+                        left: pct((bar - firstBar) * bpb + n.beat),
+                        width: `calc(${(Math.min(n.duration, bpb - n.beat) / windowBeats) * 100}% - 1px)`,
                         top: `${(lane < 0 ? 0 : lane) * laneH}px`,
-                        height: `${Math.max(5, laneH - 2)}px`,
+                        height: `${Math.max(scope === 'step' ? 7 : 5, laneH - 2)}px`,
                       }}
                       title={`${noteLabel(n.midi)} · bar ${bar + 1} · beat ${n.beat + 1} · ${n.hand === 'R' ? 'right' : 'left'} hand`}
                       onClick={(e) => {
@@ -225,21 +289,29 @@ export function ScoreStrip({
                         onHearNote(n);
                       }}
                     >
-                      <span className="note-chip-name">{n.duration >= 1 ? noteLabel(n.midi) : ''}</span>
+                      <span className="note-chip-name">
+                        {scope === 'step' || n.duration >= 1 ? noteLabel(n.midi) : ''}
+                      </span>
                     </button>
                   );
                 }),
               )}
             </div>
 
-            <div className="roll-playhead" ref={headRef} style={{ left: pct(currentBar * bpb) }} />
+            <div className="roll-playhead" ref={headRef} style={{ left: pct((currentBar - firstBar) * bpb) }} />
           </div>
         </div>
       </div>
 
       <p className="score-hint">
-        Click the roll to jump to a bar, drag across bars to loop just those, or tap a note to hear it. Bars {from}–{to}{' '}
-        are the ones in this step{selection ? `; bars ${Math.min(selection.from, selection.to)}–${Math.max(selection.from, selection.to)} are your selection` : ''}.
+        {scope === 'step' ? 'This step only.' : 'The whole piece.'} Click a bar to jump there, drag across bars to loop
+        just those, or tap a note to hear it.
+        {hand === 'both'
+          ? ''
+          : ` The ${hand === 'L' ? 'right' : 'left'} hand is hidden while you practise the other — switch to both hands to see it.`}
+        {selection
+          ? ` Looping bars ${Math.min(selection.from, selection.to)}–${Math.max(selection.from, selection.to)}.`
+          : ''}
       </p>
     </div>
   );
