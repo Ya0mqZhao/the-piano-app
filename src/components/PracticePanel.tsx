@@ -3,10 +3,12 @@ import type { Hand, Piece } from '../lib/model';
 import type { Step } from '../lib/tutorial';
 import { Keyboard, type HandSpan } from './Keyboard';
 import { Transport } from './Transport';
+import type { SoundMode } from './usePlayback';
 
 export function PracticePanel({
   step,
   playing,
+  countingIn,
   onToggle,
   bpm,
   setBpm,
@@ -14,6 +16,14 @@ export function PracticePanel({
   setHands,
   loop,
   setLoop,
+  loopFrom,
+  loopTo,
+  hasSelection,
+  onClearSelection,
+  countIn,
+  setCountIn,
+  sound,
+  setSound,
   currentBar,
   onStepBar,
   readout,
@@ -24,6 +34,7 @@ export function PracticePanel({
 }: {
   step: Step;
   playing: boolean;
+  countingIn: boolean;
   onToggle: () => void;
   bpm: number;
   setBpm: (bpm: number) => void;
@@ -31,6 +42,14 @@ export function PracticePanel({
   setHands: (hands: 'both' | Hand) => void;
   loop: boolean;
   setLoop: (loop: boolean) => void;
+  loopFrom: number;
+  loopTo: number;
+  hasSelection: boolean;
+  onClearSelection: () => void;
+  countIn: boolean;
+  setCountIn: (countIn: boolean) => void;
+  sound: SoundMode;
+  setSound: (sound: SoundMode) => void;
   currentBar: number;
   onStepBar: (delta: number) => void;
   readout: string;
@@ -51,14 +70,22 @@ export function PracticePanel({
         setHands={setHands}
         loop={loop}
         setLoop={setLoop}
+        loopFrom={loopFrom}
+        loopTo={loopTo}
+        hasSelection={hasSelection}
+        onClearSelection={onClearSelection}
+        countIn={countIn}
+        setCountIn={setCountIn}
+        sound={sound}
+        setSound={setSound}
         currentBar={currentBar}
-        from={step.from}
         to={step.to}
         onStepBar={onStepBar}
       />
 
       <div className="now-playing">
-        <span className={`dot ${playing ? 'is-live' : ''}`} />
+        <span className={`dot ${playing ? 'is-live' : ''} ${countingIn ? 'is-counting' : ''}`} />
+        {countingIn ? <span className="counting">count-in</span> : null}
         <span>
           bar {currentBar + 1}: {readout}
         </span>
