@@ -1,6 +1,5 @@
 import { useEffect, useMemo, useRef } from 'react';
 import type { Hand, Note, Piece } from '../lib/model';
-import { noteLabel } from '../lib/tutorial';
 
 type SectionMark = { name: string; from: number; to: number };
 
@@ -18,6 +17,8 @@ type Props = {
   sections: SectionMark[];
   onSelectBar: (index: number) => void;
   onHearNote: (note: Note) => void;
+  /** the course's own spelling: sharps for Alla Turca, flats for the rag */
+  noteLabel: (midi: number) => string;
 };
 
 export function ScoreStrip({
@@ -32,6 +33,7 @@ export function ScoreStrip({
   sections,
   onSelectBar,
   onHearNote,
+  noteLabel,
 }: Props) {
   const headRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
@@ -159,7 +161,7 @@ export function ScoreStrip({
                         onHearNote(n);
                       }}
                     >
-                      <span className="note-chip-name">{hiRes(n)}</span>
+                      <span className="note-chip-name">{n.duration >= 1 ? noteLabel(n.midi) : ''}</span>
                     </button>
                   );
                 }),
@@ -176,9 +178,4 @@ export function ScoreStrip({
       </p>
     </div>
   );
-}
-
-/** Only label a chip when it is wide enough on screen to read. */
-function hiRes(n: Note): string {
-  return n.duration >= 1 ? noteLabel(n.midi) : '';
 }
