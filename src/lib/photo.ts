@@ -89,14 +89,34 @@ export function photoCourse(pages: OmrResult[], name: string): Course {
     });
 
     steps.push({
-      id,
+      id: `${id}-left`,
       sectionId: id,
-      title: label,
+      title: 'Left hand alone',
+      from,
+      to,
+      hand: 'L',
+      bpm: 60,
+      brief: `Bars ${from}–${to}, lower staff only. Slow enough to see every key. Where the reader missed a bass note, add it from your copy rather than skipping the beat.`,
+    });
+    steps.push({
+      id: `${id}-right`,
+      sectionId: id,
+      title: 'Right hand alone',
+      from,
+      to,
+      hand: 'R',
+      bpm: 60,
+      brief: `Bars ${from}–${to}, upper staff only. Find the shape of the line before the left hand joins it; the notes are the reader's, the fingers are yours to choose.`,
+    });
+    steps.push({
+      id: `${id}-both`,
+      sectionId: id,
+      title: 'Both hands',
       from,
       to,
       hand: 'both',
       bpm: 72,
-      brief: `Bars ${from}–${to}. Loop them until the shape is in your hands, then take the tempo up a notch. Anything that looks wrong is the reader guessing — your copy wins.`,
+      brief: `Bars ${from}–${to}, hands together. Loop them until the shape is in your hands, then take the tempo up a notch. Anything that looks wrong is the reader guessing — your copy wins.`,
     });
   }
 
