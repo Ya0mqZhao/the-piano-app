@@ -19,7 +19,7 @@ export default function App() {
       </header>
 
       <main className="hero">
-        <p className="eyebrow">three exam pieces · ABRSM Grade 8 · 2025 &amp; 2026</p>
+        <p className="eyebrow">three exam pieces · ABRSM Grade 8 · 2025 &amp; 2026 · and Rêverie</p>
         <h1>
           learned
           <br />
@@ -92,8 +92,8 @@ export default function App() {
         </ol>
 
         <p className="footnote">
-          All three pieces are set on the ABRSM 2025 &amp; 2026 syllabus at Grade 8. The tutorials follow the syllabus’s own
-          rules: repeats and first-time bars are not taken unless they are very short, and for pieces that are not
+          Three of the pieces are set on the ABRSM 2025 &amp; 2026 syllabus at Grade 8; Rêverie is not — it is here as
+          repertoire, from the same public-domain first edition. The tutorials follow the syllabus’s own rules: repeats and first-time bars are not taken unless they are very short, and for pieces that are not
           arrangements ABRSM allows any edition — so where a public-domain text exists it is used, and where the piece
           is still in copyright the notes wait for your own copy of the score. Bar numbers may sit a bar or two away
           from your book, so check each step against your own copy before committing it to memory.
