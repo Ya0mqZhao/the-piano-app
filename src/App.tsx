@@ -1,12 +1,15 @@
 import { useState } from 'react';
+import { SheetReader } from './components/SheetReader';
 import { Tutorial } from './components/Tutorial';
-import { courseFor } from './lib/courses';
+import { courseFor, type Course } from './lib/courses';
 import { PIECE_CARDS, type PieceId } from './lib/pieces';
 
 export default function App() {
   const [started, setStarted] = useState<PieceId | null>(null);
+  const [photo, setPhoto] = useState<Course | null>(null);
   const course = started ? courseFor(started) : null;
 
+  if (photo) return <Tutorial course={photo} onRestart={() => setPhoto(null)} />;
   if (course) return <Tutorial course={course} onRestart={() => setStarted(null)} />;
 
   return (
@@ -66,6 +69,8 @@ export default function App() {
             </article>
           ))}
         </div>
+
+        <SheetReader onOpen={setPhoto} />
 
         <ol className="steps">
           <li>
