@@ -150,6 +150,7 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
               sections={sectionMarks}
               onSelectBar={goToBar}
               onHearNote={hear}
+              noteLabel={noteLabel}
             />
           </section>
 
