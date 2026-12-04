@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { Tutorial } from './components/Tutorial';
+import { courseFor } from './lib/courses';
 import { PIECE_CARDS, type PieceId } from './lib/pieces';
 
 export default function App() {
   const [started, setStarted] = useState<PieceId | null>(null);
+  const course = started ? courseFor(started) : null;
 
-  if (started === 'maple-leaf-rag') return <Tutorial onRestart={() => setStarted(null)} />;
+  if (course) return <Tutorial course={course} onRestart={() => setStarted(null)} />;
 
   return (
     <div className="app landing">
@@ -17,7 +19,7 @@ export default function App() {
       </header>
 
       <main className="hero">
-        <p className="eyebrow">two exam pieces · ABRSM Grade 8 · 2025 &amp; 2026</p>
+        <p className="eyebrow">three exam pieces · ABRSM Grade 8 · 2025 &amp; 2026</p>
         <h1>
           learned
           <br />
@@ -90,7 +92,7 @@ export default function App() {
         </ol>
 
         <p className="footnote">
-          Both pieces are set on the ABRSM 2025 &amp; 2026 syllabus at Grade 8. The tutorials follow the syllabus’s own
+          All three pieces are set on the ABRSM 2025 &amp; 2026 syllabus at Grade 8. The tutorials follow the syllabus’s own
           rules: repeats and first-time bars are not taken unless they are very short, and for pieces that are not
           arrangements ABRSM allows any edition — so where a public-domain text exists it is used, and where the piece
           is still in copyright the notes wait for your own copy of the score. Bar numbers may sit a bar or two away
