@@ -82,3 +82,95 @@
     display: none;
   }
 }
+
+/* ------------------------------------------------------------------ */
+/* reading your own score                                              */
+/* ------------------------------------------------------------------ */
+
+.reader {
+  max-width: 680px;
+  margin: 56px auto 0;
+  text-align: left;
+}
+
+.reader h2 {
+  font-size: 21px;
+  font-weight: 600;
+  margin: 0 0 8px;
+}
+
+.reader-lede {
+  font-size: 14px;
+  line-height: 1.65;
+  color: var(--muted);
+  margin: 0 0 18px;
+}
+
+.reader-input {
+  display: none;
+}
+
+.reader .dropzone {
+  cursor: pointer;
+  text-align: center;
+}
+
+.reader .dropzone:focus-visible {
+  outline: 2px solid var(--r);
+  outline-offset: 3px;
+}
+
+.reader-result {
+  border: 1px solid var(--line);
+  border-radius: 18px;
+  padding: 20px 22px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.008));
+}
+
+.reader-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 18px;
+  font-size: 13px;
+  color: var(--muted);
+  margin: 0 0 12px;
+}
+
+.reader-stats strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.reader-warnings {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-2);
+}
+
+.reader-note {
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--muted-2);
+  margin: 0 0 16px;
+}
+
+.reader-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.reader-error {
+  margin-top: 12px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--r);
+}
+
+.reader-error ul {
+  margin: 6px 0 0;
+  padding-left: 18px;
+  color: var(--muted-2);
+}
