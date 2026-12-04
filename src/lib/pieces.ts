@@ -1,6 +1,6 @@
 /** The pieces the app offers, and what is actually known about each. */
 
-export type PieceId = 'maple-leaf-rag' | 'il-porco-rosso' | 'alla-turca';
+export type PieceId = 'maple-leaf-rag' | 'il-porco-rosso' | 'alla-turca' | 'reverie';
 
 export type PieceCard = {
   id: PieceId;
@@ -77,6 +77,26 @@ export const PIECE_CARDS: PieceCard[] = [
       {
         label: 'ABRSM’s own recording · 3:26',
         href: 'https://abrsm.ffm.to/pianoexampieces20252026abrsmgrade8',
+      },
+    ],
+  },
+  {
+    id: 'reverie',
+    title: 'Rêverie',
+    composer: 'Claude Debussy · 1890',
+    exam: 'Repertoire · not on the ABRSM 2025 & 2026 syllabus',
+    blurb:
+      'Debussy’s dreamiest piece, taken apart the same way: the rocking opening, the theme in F, the chordal middle and the climb to the climax, then the theme coming back in the left hand. Twenty-six steps, one section at a time, each looped at a tempo you can manage.',
+    meta: 'F major · 4/4 · 101 bars · target 92 bpm (a typical recording runs 4:20)',
+    ready: true,
+    links: [
+      {
+        label: 'Public-domain score (IMSLP · Fromont, 1905)',
+        href: 'https://imslp.org/wiki/R%C3%AAverie,_CD_76_(Debussy,_Claude)',
+      },
+      {
+        label: 'The note data behind this tutorial (DCML corpus)',
+        href: 'https://github.com/DCMLab/debussy_other_piano_pieces',
       },
     ],
   },
