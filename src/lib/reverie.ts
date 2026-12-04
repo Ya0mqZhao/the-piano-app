@@ -23,8 +23,9 @@ export const REVERIE = {
   beatsPerBar: 4,
   bars: REVERIE_BARS.length,
   /**
-   * 101 bars — 100 of four beats and one of three, so 403 beats. At 92 bpm
-   * that is 4:23; recordings of the piece run between about 4:20 and 4:40,
+   * 101 bars of four beats, so 404 beats (bar 75 keeps a beat of rest at the
+   * end rather than reflowing). At 92 bpm that is 4:23; recordings of the piece
+   * run between about 4:20 and 4:40,
    * because almost nobody plays it at one speed for very long.
    */
   performanceBpm: 92,
@@ -88,7 +89,7 @@ const PERFORMANCE: Step[] = [
     hand: 'both',
     bpm: REVERIE.performanceBpm,
     brief:
-      '403 beats at 92 bpm is 4:23, which is where recordings of the piece sit. But nobody plays Rêverie at one speed: the climax pushes on and the coda holds back. 92 is a place to aim from, not a rule.',
+      '404 beats at 92 bpm is 4:23, which is where recordings of the piece sit. But nobody plays Rêverie at one speed: the climax pushes on and the coda holds back. 92 is a place to aim from, not a rule.',
   },
 ];
 

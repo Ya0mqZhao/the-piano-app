@@ -22,6 +22,10 @@ export type RawNote = [number, number, number, Hand];
  * the piece's 4/4 grid. Bar 75 is the one 3/4 bar and keeps its fourth beat
  * empty, just as the printed page does.
  *
+ * Onsets and lengths are in quarter-note beats, so a pedal held across a
+ * barline is one long note (the opening's B♭3 runs for twelve beats, through
+ * bars 1–3) and a note that only starts mid-bar lands where it should.
+ *
  * The note data lives in reveriePart1–7, sixteen bars at a time.
  */
 export const REVERIE_BARS: RawNote[][] = [
