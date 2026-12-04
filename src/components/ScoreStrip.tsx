@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { Hand, Note, Piece } from '../lib/model';
 
 type SectionMark = { name: string; from: number; to: number };
+
+export type BarRange = { from: number; to: number };
 
 type Props = {
   piece: Piece;
@@ -15,7 +17,10 @@ type Props = {
   from: number;
   to: number;
   sections: SectionMark[];
+  /** bars the player dragged out to loop, if any */
+  selection: BarRange | null;
   onSelectBar: (index: number) => void;
+  onSelectRange: (range: BarRange) => void;
   onHearNote: (note: Note) => void;
   /** the course's own spelling: sharps for Alla Turca, flats for the rag */
   noteLabel: (midi: number) => string;
@@ -31,13 +36,18 @@ export function ScoreStrip({
   from,
   to,
   sections,
+  selection,
   onSelectBar,
+  onSelectRange,
   onHearNote,
   noteLabel,
 }: Props) {
   const headRef = useRef<HTMLDivElement | null>(null);
   const scrollRef = useRef<HTMLDivElement | null>(null);
   const rollRef = useRef<HTMLDivElement | null>(null);
+  const gridRef = useRef<HTMLDivElement | null>(null);
+  const down = useRef<{ bar: number; x: number; moved: boolean } | null>(null);
+  const [drag, setDrag] = useState<BarRange | null>(null);
 
   const lanes = useMemo(() => {
     const set = new Set<number>();
@@ -81,11 +91,53 @@ export function ScoreStrip({
     sc.scrollTo({ left: Math.max(0, target), behavior: 'smooth' });
   }, [currentBar, bars, from]);
 
-  const seek = (e: React.MouseEvent<HTMLDivElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const rx = Math.max(0, Math.min(0.9999, (e.clientX - rect.left) / rect.width));
-    onSelectBar(Math.floor(rx * bars));
+  const barAt = (clientX: number) => {
+    const el = gridRef.current;
+    if (!el) return 0;
+    const rect = el.getBoundingClientRect();
+    const rx = Math.max(0, Math.min(0.9999, (clientX - rect.left) / rect.width));
+    return Math.floor(rx * bars);
   };
+
+  const onPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    // a note is its own button: tapping it should sound it, not start a drag
+    if ((e.target as HTMLElement).closest('.note-chip')) return;
+    const bar = barAt(e.clientX);
+    down.current = { bar, x: e.clientX, moved: false };
+    try {
+      gridRef.current?.setPointerCapture(e.pointerId);
+    } catch {
+      /* no active pointer to capture: dragging still works inside the roll */
+    }
+  };
+
+  const onPointerMove = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = down.current;
+    if (!d) return;
+    if (Math.abs(e.clientX - d.x) > 4) d.moved = true;
+    if (!d.moved) return;
+    const bar = barAt(e.clientX);
+    setDrag({ from: Math.min(d.bar, bar) + 1, to: Math.max(d.bar, bar) + 1 });
+  };
+
+  const onPointerUp = (e: React.PointerEvent<HTMLDivElement>) => {
+    const d = down.current;
+    down.current = null;
+    setDrag(null);
+    if (!d) return;
+    const bar = barAt(e.clientX);
+    if (d.moved) onSelectRange({ from: Math.min(d.bar, bar) + 1, to: Math.max(d.bar, bar) + 1 });
+    else onSelectBar(bar);
+  };
+
+  const onPointerCancel = () => {
+    down.current = null;
+    setDrag(null);
+  };
+
+  const highlighted = drag ?? selection;
+  const hlFrom = highlighted ? Math.min(highlighted.from, highlighted.to) : 0;
+  const hlTo = highlighted ? Math.max(highlighted.from, highlighted.to) : 0;
 
   return (
     <div className="score">
@@ -114,18 +166,29 @@ export function ScoreStrip({
 
             <div
               className="roll-grid"
+              ref={gridRef}
               style={{
                 height: `${gridH}px`,
                 backgroundImage:
                   'linear-gradient(to right, rgba(255,255,255,0.07) 1px, transparent 1px), repeating-linear-gradient(to bottom, rgba(255,255,255,0.03) 0 1px, transparent 1px)',
                 backgroundSize: `${100 / totalBeats}% 100%, 100% ${laneH}px`,
               }}
-              onClick={seek}
+              onPointerDown={onPointerDown}
+              onPointerMove={onPointerMove}
+              onPointerUp={onPointerUp}
+              onPointerCancel={onPointerCancel}
             >
               <div
                 className="roll-focus"
                 style={{ left: `${((from - 1) / bars) * 100}%`, width: `${((to - from + 1) / bars) * 100}%` }}
               />
+
+              {highlighted && (
+                <div
+                  className={`roll-sel ${drag ? 'is-dragging' : ''}`}
+                  style={{ left: `${((hlFrom - 1) / bars) * 100}%`, width: `${((hlTo - hlFrom + 1) / bars) * 100}%` }}
+                />
+              )}
 
               {piece.measures.map((_, i) =>
                 i === 0 ? null : (
@@ -143,12 +206,13 @@ export function ScoreStrip({
                   const active = activeIds.has(n.id);
                   const outside = bar < from - 1 || bar > to - 1;
                   const wrongHand = hand !== 'both' && n.hand !== hand;
+                  const inSelection = highlighted ? bar + 1 >= hlFrom && bar + 1 <= hlTo : false;
                   return (
                     <button
                       key={n.id}
                       type="button"
                       tabIndex={-1}
-                      className={`note-chip ${n.hand} ${active ? 'is-on' : ''} ${outside ? 'is-out' : ''} ${wrongHand ? 'is-muted' : ''}`}
+                      className={`note-chip ${n.hand} ${active ? 'is-on' : ''} ${outside ? 'is-out' : ''} ${wrongHand ? 'is-muted' : ''} ${inSelection ? 'is-sel' : ''}`}
                       style={{
                         left: pct(bar * bpb + n.beat),
                         width: `calc(${(Math.min(n.duration, bpb - n.beat) / totalBeats) * 100}% - 1px)`,
@@ -174,7 +238,8 @@ export function ScoreStrip({
       </div>
 
       <p className="score-hint">
-        Click anywhere in the roll to jump there, or tap a note to hear it. Bars {from}–{to} are the ones in this step.
+        Click the roll to jump to a bar, drag across bars to loop just those, or tap a note to hear it. Bars {from}–{to}{' '}
+        are the ones in this step{selection ? `; bars ${Math.min(selection.from, selection.to)}–${Math.max(selection.from, selection.to)} are your selection` : ''}.
       </p>
     </div>
   );
