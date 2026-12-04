@@ -8,9 +8,11 @@ export type SoundMode = 'notes' | 'notes+click' | 'click';
 type Options = {
   bpm: number;
   hands: 'both' | Hand;
-  /** 1-based inclusive bar range to repeat. Both null plays through to the end. */
+  /** 1-based inclusive bar range to repeat. Both null plays without repeating. */
   loopFrom: number | null;
   loopTo: number | null;
+  /** the last bar of a single pass — the step's own bars, or the selection's */
+  scopeTo: number | null;
   /** when the range is hand-picked, play the bar before it first, to enter in tempo */
   leadIn: boolean;
   /** one bar of clicks before the music starts */
@@ -20,13 +22,13 @@ type Options = {
 
 export type ActiveKeys = Map<number, { hand: Hand; finger?: number }>;
 
-type StartOpts = { countIn?: boolean };
+type StartOpts = { countIn?: boolean; leadIn?: boolean };
 
 /**
  * The playback clock: the whole sequence is scheduled on the audio clock, then
  * followed with requestAnimationFrame so the UI can light up the right bar,
  * the right notes and the right keys. Clicks — count-in and metronome — are
- * scheduled on that same clock, so they land with the notes and not near them.
+ * scheduled on the same clock, a bar ahead of the notes they belong to.
  */
 export function usePlayback(piece: Piece, opts: Options) {
   const [playing, setPlaying] = useState(false);
@@ -55,6 +57,9 @@ export function usePlayback(piece: Piece, opts: Options) {
   const seqRef = useRef(seq);
   const loopFromRef = useRef(opts.loopFrom);
   const loopToRef = useRef(opts.loopTo);
+  const scopeToRef = useRef(opts.scopeTo);
+  /** audio-clock sequence time where the current pass ends */
+  const passEnd = useRef(0);
   const leadInRef = useRef(opts.leadIn);
   const countInRef = useRef(opts.countIn);
   const soundRef = useRef(opts.sound);
@@ -62,6 +67,7 @@ export function usePlayback(piece: Piece, opts: Options) {
   seqRef.current = seq;
   loopFromRef.current = opts.loopFrom;
   loopToRef.current = opts.loopTo;
+  scopeToRef.current = opts.scopeTo;
   leadInRef.current = opts.leadIn;
   countInRef.current = opts.countIn;
   soundRef.current = opts.sound;
@@ -103,17 +109,25 @@ export function usePlayback(piece: Piece, opts: Options) {
 
       let barIndex = Math.max(0, Math.min(s.starts.length - 1, bar));
       // A hand-picked range is entered with the bar before it, so the hands are
-      // already moving in tempo when the loop proper arrives.
-      if (loopFrom != null && leadInRef.current && loopFrom > 1 && barIndex === loopFrom - 1) {
+      // already moving in tempo when the loop proper arrives. Only the first
+      // pass gets that run-up: a repeat starts on its own first bar.
+      const wantLeadIn = o.leadIn ?? leadInRef.current;
+      if (loopFrom != null && wantLeadIn && loopFrom > 1 && barIndex === loopFrom - 1) {
         barIndex = loopFrom - 2;
       }
 
       const from = s.starts[barIndex] ?? 0;
       const countBeats = (o.countIn ?? countInRef.current) ? bpb : 0;
       const sound = soundRef.current;
+      // A pass ends with the step's bars (or the hand-picked range), unless it
+      // starts past them: then there is nothing left to practise, so it runs on.
+      const scopeTo = loopTo ?? scopeToRef.current;
+      const scoped = scopeTo != null && barIndex <= scopeTo - 1;
+      const until = scoped ? s.ends[scopeTo - 1] ?? s.total : s.total;
+      passEnd.current = until;
 
       engine.stopAll();
-      const base = engine.play(s.events, from, { silent: sound === 'click', delay: countBeats * spb });
+      const base = engine.play(s.events, from, { silent: sound === 'click', delay: countBeats * spb, until });
       audioStart.current = base;
       seqOffset.current = from;
 
@@ -121,7 +135,7 @@ export function usePlayback(piece: Piece, opts: Options) {
         for (let i = 0; i < countBeats; i++) engine.tick(base - countBeats * spb + i * spb, i === 0);
       }
       if (sound !== 'notes') {
-        const lastClickBar = loopTo != null ? loopTo - 1 : s.starts.length - 1;
+        const lastClickBar = scoped ? scopeTo! - 1 : s.starts.length - 1;
         for (let b = barIndex; b <= lastClickBar; b++) {
           const barStart = base + ((s.starts[b] ?? 0) - from);
           for (let i = 0; i < bpb; i++) engine.tick(barStart + i * spb, i === 0);
@@ -141,8 +155,7 @@ export function usePlayback(piece: Piece, opts: Options) {
         const live = seqRef.current;
         const t = seqOffset.current + (engine.now() - audioStart.current);
         const loopFromNow = loopFromRef.current;
-        const loopToNow = loopToRef.current;
-        const scopeEnd = loopToNow != null ? live.ends[loopToNow - 1] ?? live.total : live.total;
+        const scopeEnd = passEnd.current;
 
         const counting = t < seqOffset.current - 0.001;
         if (counting !== countingRef.current) {
@@ -152,7 +165,7 @@ export function usePlayback(piece: Piece, opts: Options) {
 
         if (t >= scopeEnd) {
           if (loopFromNow != null) {
-            startRef.current(Math.max(0, loopFromNow - 1), { countIn: false });
+            startRef.current(Math.max(0, loopFromNow - 1), { countIn: false, leadIn: false });
             return;
           }
           stop();
@@ -210,14 +223,14 @@ export function usePlayback(piece: Piece, opts: Options) {
   // switching the click on or off mid-run restarts the pass where it stands,
   // rather than dropping the player back to silence
   useEffect(() => {
-    if (playingRef.current) startRef.current(lastBar.current, { countIn: false });
+    if (playingRef.current) startRef.current(lastBar.current, { countIn: false, leadIn: false });
   }, [opts.sound]);
 
   const goToBar = useCallback(
     (index: number) => {
       const clamped = Math.max(0, Math.min(seqRef.current.starts.length - 1, index));
       setCurrentBar(clamped);
-      if (playingRef.current) start(clamped, { countIn: false });
+      if (playingRef.current) start(clamped, { countIn: false, leadIn: false });
     },
     [start],
   );
