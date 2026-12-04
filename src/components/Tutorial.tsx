@@ -4,11 +4,11 @@ import { pieceRange, type Hand, type Note } from '../lib/model';
 import type { Course } from '../lib/courses';
 import { PieceHead } from './PieceHead';
 import { PracticePanel } from './PracticePanel';
-import { ScoreStrip } from './ScoreStrip';
+import { ScoreStrip, type BarRange } from './ScoreStrip';
 import { StepHead } from './StepHead';
 import { StepsPanel } from './StepsPanel';
 import { TopBar } from './TopBar';
-import { usePlayback } from './usePlayback';
+import { usePlayback, type SoundMode } from './usePlayback';
 import type { HandSpan } from './Keyboard';
 
 function loadDone(storageKey: string): Set<string> {
@@ -36,13 +36,26 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
   const [bpm, setBpm] = useState(step.bpm);
   const [hands, setHands] = useState<'both' | Hand>(step.hand);
   const [loop, setLoop] = useState(true);
+  /** bars dragged out in the score, which take the place of the step's range */
+  const [selection, setSelection] = useState<BarRange | null>(null);
+  const [countIn, setCountIn] = useState(true);
+  const [sound, setSound] = useState<SoundMode>('notes');
 
-  const { playing, currentBar, goToBar, activeIds, activeMidis, start, stop, getBeat } = usePlayback(piece, {
-    bpm,
-    hands,
-    loopFrom: loop ? step.from : null,
-    loopTo: loop ? step.to : null,
-  });
+  const loopFrom = selection ? Math.min(selection.from, selection.to) : step.from;
+  const loopTo = selection ? Math.max(selection.from, selection.to) : step.to;
+
+  const { playing, countingIn, currentBar, goToBar, activeIds, activeMidis, start, stop, getBeat } = usePlayback(
+    piece,
+    {
+      bpm,
+      hands,
+      loopFrom: loop ? loopFrom : null,
+      loopTo: loop ? loopTo : null,
+      leadIn: selection !== null,
+      countIn,
+      sound,
+    },
+  );
 
   const range = useMemo(() => pieceRange(piece), [piece]);
 
@@ -63,6 +76,7 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
     stop();
     setBpm(step.bpm);
     setHands(step.hand);
+    setSelection(null);
     goToBar(step.from - 1);
   }, [step.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -103,6 +117,16 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
   const stepBar = (delta: number) => {
     const next = Math.max(step.from - 1, Math.min(step.to - 1, currentBar + delta));
     goToBar(next);
+  };
+
+  const selectRange = (r: BarRange) => {
+    setSelection(r);
+    goToBar(r.from - 1);
+  };
+
+  const clearSelection = () => {
+    setSelection(null);
+    goToBar(step.from - 1);
   };
 
   const handLabel = hands === 'both' ? 'both hands' : hands === 'L' ? 'left hand only' : 'right hand only';
@@ -148,7 +172,9 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
               from={step.from}
               to={step.to}
               sections={sectionMarks}
+              selection={selection}
               onSelectBar={goToBar}
+              onSelectRange={selectRange}
               onHearNote={hear}
               noteLabel={noteLabel}
             />
@@ -157,6 +183,7 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
           <PracticePanel
             step={step}
             playing={playing}
+            countingIn={countingIn}
             onToggle={() => (playing ? stop() : start(currentBar))}
             bpm={bpm}
             setBpm={setBpm}
@@ -164,6 +191,14 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
             setHands={setHands}
             loop={loop}
             setLoop={setLoop}
+            loopFrom={loopFrom}
+            loopTo={loopTo}
+            hasSelection={selection !== null}
+            onClearSelection={clearSelection}
+            countIn={countIn}
+            setCountIn={setCountIn}
+            sound={sound}
+            setSound={setSound}
             currentBar={currentBar}
             onStepBar={stepBar}
             readout={readout}
