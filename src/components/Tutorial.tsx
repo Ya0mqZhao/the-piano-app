@@ -51,6 +51,7 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
       hands,
       loopFrom: loop ? loopFrom : null,
       loopTo: loop ? loopTo : null,
+      scopeTo: loopTo,
       leadIn: selection !== null,
       countIn,
       sound,
@@ -206,6 +207,7 @@ export function Tutorial({ course, onRestart }: { course: Course; onRestart: () 
             range={range}
             spans={spans}
             activeMidis={activeMidis}
+            noteLabel={noteLabel}
           />
         </div>
       </div>
