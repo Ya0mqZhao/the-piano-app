@@ -2,13 +2,19 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { engine } from '../lib/audio';
 import { buildSequence, fingersFor, type Hand, type Piece } from '../lib/model';
 
-type Options = { bpm: number; hands: 'both' | Hand; barByBar: boolean; loopBar: boolean };
+type Options = {
+  bpm: number;
+  hands: 'both' | Hand;
+  /** 1-based inclusive bar range to repeat. Both null plays through to the end. */
+  loopFrom: number | null;
+  loopTo: number | null;
+};
 
 export type ActiveKeys = Map<number, { hand: Hand; finger?: number }>;
 
 /**
- * The playback clock: schedules a whole sequence on the audio clock, then
- * follows it with requestAnimationFrame so the UI can light up the right bar,
+ * The playback clock: the whole sequence is scheduled on the audio clock, then
+ * followed with requestAnimationFrame so the UI can light up the right bar,
  * the right notes and the right keys.
  */
 export function usePlayback(piece: Piece, opts: Options) {
@@ -18,8 +24,8 @@ export function usePlayback(piece: Piece, opts: Options) {
   const [activeMidis, setActiveMidis] = useState<ActiveKeys>(() => new Map());
 
   const seq = useMemo(
-    () => buildSequence(piece, { bpm: opts.bpm, hands: opts.hands, barByBar: opts.barByBar }),
-    [piece, opts.bpm, opts.hands, opts.barByBar],
+    () => buildSequence(piece, { bpm: opts.bpm, hands: opts.hands, barByBar: false }),
+    [piece, opts.bpm, opts.hands],
   );
 
   const noteIndex = useMemo(
@@ -35,10 +41,12 @@ export function usePlayback(piece: Piece, opts: Options) {
   );
 
   const seqRef = useRef(seq);
-  const loopRef = useRef(opts.loopBar);
+  const loopFromRef = useRef(opts.loopFrom);
+  const loopToRef = useRef(opts.loopTo);
   const indexRef = useRef(noteIndex);
   seqRef.current = seq;
-  loopRef.current = opts.loopBar;
+  loopFromRef.current = opts.loopFrom;
+  loopToRef.current = opts.loopTo;
   indexRef.current = noteIndex;
 
   const frame = useRef(0);
@@ -47,6 +55,11 @@ export function usePlayback(piece: Piece, opts: Options) {
   const seqOffset = useRef(0);
   const lastIds = useRef('');
   const lastBar = useRef(0);
+  const bpbRef = useRef(piece.beatsPerBar);
+  const bpmRef = useRef(opts.bpm);
+  const startRef = useRef<(bar: number) => void>(() => {});
+  bpbRef.current = piece.beatsPerBar;
+  bpmRef.current = opts.bpm;
 
   const stop = useCallback(() => {
     playingRef.current = false;
@@ -77,11 +90,13 @@ export function usePlayback(piece: Piece, opts: Options) {
         if (!playingRef.current) return;
         const live = seqRef.current;
         const t = seqOffset.current + (engine.now() - audioStart.current);
-        const scopeEnd = loopRef.current ? live.ends[barIndex] ?? live.total : live.total;
+        const loopFrom = loopFromRef.current;
+        const loopTo = loopToRef.current;
+        const scopeEnd = loopTo != null ? live.ends[loopTo - 1] ?? live.total : live.total;
 
         if (t >= scopeEnd) {
-          if (loopRef.current) {
-            start(barIndex);
+          if (loopFrom != null) {
+            startRef.current(Math.max(0, loopFrom - 1));
             return;
           }
           stop();
@@ -103,7 +118,7 @@ export function usePlayback(piece: Piece, opts: Options) {
         const ids = new Set<string>();
         const midis: ActiveKeys = new Map();
         for (const ev of live.events) {
-          if (t >= ev.time - 0.02 && t <= ev.time + ev.duration) {
+          if (t >= ev.time - 0.02 && t <= ev.time + Math.max(ev.duration, 0.18)) {
             ids.add(ev.noteId);
             const hit = indexRef.current[ev.measure]?.get(ev.noteId);
             midis.set(ev.midi, { hand: ev.hand, finger: hit?.finger });
@@ -122,12 +137,12 @@ export function usePlayback(piece: Piece, opts: Options) {
     [stop],
   );
 
+  startRef.current = start;
+
   useEffect(() => () => stop(), [stop]);
 
   // stop cleanly whenever the music or the playback settings change
-  const signature = `${piece.measures.length}|${opts.bpm}|${opts.hands}|${opts.barByBar}|${opts.loopBar}|${piece.measures
-    .map((m) => m.notes.map((n) => `${n.id}${n.midi}${n.beat}`).join('.'))
-    .join('|')}`;
+  const signature = `${piece.measures.length}|${opts.bpm}|${opts.hands}|${opts.loopFrom}|${opts.loopTo}`;
 
   useEffect(() => {
     stop();
@@ -142,5 +157,19 @@ export function usePlayback(piece: Piece, opts: Options) {
     [start],
   );
 
-  return { playing, currentBar, goToBar, activeIds, activeMidis, start, stop };
+  /**
+   * Continuous position in beats, read straight from the audio clock so the
+   * playhead can follow it without re-rendering on every frame.
+   */
+  const getBeat = useCallback(() => {
+    const live = seqRef.current;
+    const bar = lastBar.current;
+    const bpb = bpbRef.current;
+    if (!playingRef.current) return bar * bpb;
+    const t = seqOffset.current + (engine.now() - audioStart.current);
+    const within = Math.max(0, t - (live.starts[bar] ?? 0));
+    return bar * bpb + within * (bpmRef.current / 60);
+  }, []);
+
+  return { playing, currentBar, goToBar, activeIds, activeMidis, start, stop, getBeat };
 }

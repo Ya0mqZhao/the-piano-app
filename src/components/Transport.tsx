@@ -5,15 +5,16 @@ type Props = {
   onToggle: () => void;
   bpm: number;
   setBpm: (value: number) => void;
+  /** the tempo this step is aiming at */
+  targetBpm: number;
   hands: 'both' | Hand;
   setHands: (value: 'both' | Hand) => void;
-  barByBar: boolean;
-  setBarByBar: (value: boolean) => void;
-  loopBar: boolean;
-  setLoopBar: (value: boolean) => void;
+  loop: boolean;
+  setLoop: (value: boolean) => void;
   currentBar: number;
-  barCount: number;
-  onBar: (index: number) => void;
+  from: number;
+  to: number;
+  onStepBar: (delta: number) => void;
 };
 
 export function Transport({
@@ -21,15 +22,15 @@ export function Transport({
   onToggle,
   bpm,
   setBpm,
+  targetBpm,
   hands,
   setHands,
-  barByBar,
-  setBarByBar,
-  loopBar,
-  setLoopBar,
+  loop,
+  setLoop,
   currentBar,
-  barCount,
-  onBar,
+  from,
+  to,
+  onStepBar,
 }: Props) {
   return (
     <div className="transport">
@@ -39,13 +40,13 @@ export function Transport({
       </button>
 
       <div className="bar-nav">
-        <button type="button" onClick={() => onBar(currentBar - 1)} aria-label="previous bar">
+        <button type="button" onClick={() => onStepBar(-1)} aria-label="previous bar">
           ‹
         </button>
         <span>
-          bar {currentBar + 1} <em>/ {barCount}</em>
+          bar {currentBar + 1} <em>of {to}</em>
         </span>
-        <button type="button" onClick={() => onBar(currentBar + 1)} aria-label="next bar">
+        <button type="button" onClick={() => onStepBar(1)} aria-label="next bar">
           ›
         </button>
       </div>
@@ -57,11 +58,12 @@ export function Transport({
         <input
           type="range"
           min={30}
-          max={160}
+          max={132}
           value={bpm}
           onChange={(e) => setBpm(Number(e.target.value))}
           aria-label="tempo"
         />
+        <em className="tempo-target">goal {targetBpm}</em>
       </label>
 
       <div className="segmented" role="group" aria-label="hands">
@@ -79,17 +81,11 @@ export function Transport({
 
       <button
         type="button"
-        className={`chip-toggle ${barByBar ? 'is-on' : ''}`}
-        onClick={() => setBarByBar(!barByBar)}
+        className={`chip-toggle ${loop ? 'is-on' : ''}`}
+        onClick={() => setLoop(!loop)}
+        aria-pressed={loop}
       >
-        bar by bar
-      </button>
-      <button
-        type="button"
-        className={`chip-toggle ${loopBar ? 'is-on' : ''}`}
-        onClick={() => setLoopBar(!loopBar)}
-      >
-        loop this bar
+        loop bars {from}–{to}
       </button>
     </div>
   );
