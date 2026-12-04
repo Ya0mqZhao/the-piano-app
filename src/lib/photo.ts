@@ -76,7 +76,7 @@ export function photoCourse(result: OmrResult, name: string): Course {
     });
 
     steps.push({
-      id: `${id}-both`,
+      id,
       sectionId: id,
       title: name,
       from,
