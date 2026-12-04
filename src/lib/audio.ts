@@ -1,13 +1,14 @@
 import type { PlayEvent } from './model';
 
 /**
- * A small additive-synthesis piano: six partials per note with a short hammer
- * transient and per-partial decay. No samples to download.
+ * A small additive-synthesis piano. No samples to download: six partials per
+ * note with a short hammer transient and per-partial decay, which reads as a
+ * piano without shipping megabytes of audio.
  */
 export class PianoEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private active: Array<{ osc: OscillatorNode[]; gain: GainNode }> = [];
+  private active: Array<{ osc: OscillatorNode[]; gain: GainNode; start: number }> = [];
 
   private ensure(): AudioContext {
     if (!this.ctx) {
@@ -31,6 +32,7 @@ export class PianoEngine {
     return this.ctx ? this.ctx.currentTime : 0;
   }
 
+  /** Schedule one note. `when` and `dur` are in AudioContext seconds. */
   note(midi: number, when: number, dur: number, velocity = 0.75): void {
     const ctx = this.ensure();
     const t = Math.max(when, ctx.currentTime);
@@ -53,7 +55,7 @@ export class PianoEngine {
     const oscs: OscillatorNode[] = [];
 
     for (const p of partials) {
-      if (brightness < 0.5 && p.n > 3) continue;
+      if (p.n > 2 && brightness < 0.5 && p.n > 3) continue;
       const osc = ctx.createOscillator();
       osc.type = 'sine';
       osc.frequency.value = freq * p.n * (1 + 0.00035 * p.n * p.n);
@@ -61,10 +63,7 @@ export class PianoEngine {
       const peak = p.a * 0.16 * brightness * velocity;
       g.gain.setValueAtTime(0, t);
       g.gain.linearRampToValueAtTime(peak, t + 0.006);
-      g.gain.exponentialRampToValueAtTime(
-        0.0001,
-        t + 0.1 + p.d * (1.7 - Math.min(0.8, (midi - 40) / 90)),
-      );
+      g.gain.exponentialRampToValueAtTime(0.0001, t + 0.1 + p.d * (1.7 - Math.min(0.8, (midi - 40) / 90)));
       osc.connect(g);
       g.connect(out);
       osc.start(t);
@@ -77,7 +76,7 @@ export class PianoEngine {
     out.gain.setValueAtTime(1, t + Math.max(0.02, dur));
     out.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, dur) + 0.35);
 
-    this.active.push({ osc: oscs, gain: out });
+    this.active.push({ osc: oscs, gain: out, start: t });
     if (this.active.length > 120) this.active.splice(0, this.active.length - 120);
   }
 

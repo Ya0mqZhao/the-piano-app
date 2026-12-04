@@ -3,7 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "The Piano App — upload a photo of sheet music, play it bar by bar, and see exactly where your hands go.",
+  "description": "The Piano App — hand-by-hand tutorials for ABRSM Grade 8 pieces, played and practised in the browser.",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",

@@ -18,7 +18,7 @@ const BARS: Bar[] = [
 /** A built-in piece so the app is usable before any photo. */
 export function samplePiece(): Piece {
   return {
-    title: 'Ode to Joy',
+    title: 'Ode to Joy — Beethoven',
     source: 'sample',
     key: 'C',
     beatsPerBar: 4,

@@ -1,0 +1,63 @@
+/** The two pieces the app offers, and what is actually known about each. */
+
+export type PieceId = 'maple-leaf-rag' | 'il-porco-rosso';
+
+export type PieceCard = {
+  id: PieceId;
+  title: string;
+  composer: string;
+  /** syllabus entry, verified against the ABRSM 2025 & 2026 specification */
+  exam: string;
+  blurb: string;
+  /** one line of hard facts: key, length, tempo */
+  meta: string;
+  ready: boolean;
+  /** shown instead of the start button when the notes aren't in yet */
+  pending?: string;
+  links?: Array<{ label: string; href: string }>;
+};
+
+export const PIECE_CARDS: PieceCard[] = [
+  {
+    id: 'maple-leaf-rag',
+    title: 'Maple Leaf Rag',
+    composer: 'Scott Joplin · 1899',
+    exam: 'ABRSM Grade 8 · 2025 & 2026 · List C, No. 2',
+    blurb:
+      'Joplin’s rag, taken apart bar by bar: the introduction, both strains, the trio in D♭ and the close. Twenty short steps, each one looped at a tempo you can actually manage, with the keyboard showing which hand takes which key — and which finger.',
+    meta: 'A♭ major · 2/4 · 80 bars · target 82 bpm (ABRSM recording 1:58)',
+    ready: true,
+    links: [
+      {
+        label: 'ABRSM’s own recording · 1:58',
+        href: 'https://abrsm.ffm.to/pianoexampieces20252026abrsmgrade8',
+      },
+      {
+        label: 'The whole Grade 8 book, played through (19:32)',
+        href: 'https://www.youtube.com/watch?v=O9_7LUlF6_Q',
+      },
+    ],
+  },
+  {
+    id: 'il-porco-rosso',
+    title: 'il porco rosso',
+    composer: 'Joe Hisaishi · from Porco Rosso',
+    exam: 'ABRSM Grade 8 · 2025 & 2026 · List B, No. 2',
+    blurb:
+      'Hisaishi’s theme in the exam’s four-page arrangement: a slow A-major melody carried over a freely unfolding, dense texture that runs from A3 up to F♯6 — the most “film” of the Grade 8 pieces.',
+    meta: 'A major · 4 pages · 3:26 on ABRSM’s recording',
+    ready: false,
+    pending:
+      'The notes aren’t in yet. Unlike the Joplin there is no public-domain edition of this piece — it is still in copyright with the publisher, so I can’t transcribe it from an open score the way I could the 1899 rag. Send me the four exam-book pages and I’ll turn them into the same hand-by-hand steps.',
+    links: [
+      {
+        label: 'Performance of the Grade 8 version you linked',
+        href: 'https://youtu.be/sZk1MGpX-Xk',
+      },
+      {
+        label: 'ABRSM’s own recording · 3:26',
+        href: 'https://abrsm.ffm.to/pianoexampieces20252026abrsmgrade8',
+      },
+    ],
+  },
+];

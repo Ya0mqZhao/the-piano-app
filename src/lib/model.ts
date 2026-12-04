@@ -23,7 +23,7 @@ export type Measure = { notes: Note[] };
 
 export type Piece = {
   title: string;
-  source: 'photo' | 'sample';
+  source: 'photo' | 'sample' | 'tutorial';
   key: KeyName;
   beatsPerBar: number;
   measures: Measure[];
