@@ -8,7 +8,7 @@ import type { PlayEvent } from './model';
 export class PianoEngine {
   private ctx: AudioContext | null = null;
   private master: GainNode | null = null;
-  private active: Array<{ osc: OscillatorNode[]; gain: GainNode; start: number }> = [];
+  private active: Array<{ osc: OscillatorNode[]; gain: GainNode; start: number; end: number }> = [];
   /** scheduled metronome/count-in clicks, so Stop can silence ones still to come */
   private clicks: OscillatorNode[] = [];
 
@@ -78,22 +78,30 @@ export class PianoEngine {
     out.gain.setValueAtTime(1, t + Math.max(0.02, dur));
     out.gain.exponentialRampToValueAtTime(0.0001, t + Math.max(0.05, dur) + 0.35);
 
-    this.active.push({ osc: oscs, gain: out, start: t });
-    if (this.active.length > 120) this.active.splice(0, this.active.length - 120);
+    // keep every scheduled note reachable until it has finished, so Stop can
+    // silence a loop's leftovers instead of only the most recent few
+    this.active.push({ osc: oscs, gain: out, start: t, end: t + Math.max(0.05, dur) + 0.6 });
+    if (this.active.length > 400) {
+      const now = ctx.currentTime;
+      this.active = this.active.filter((a) => a.end > now);
+    }
   }
 
   /**
-   * Play a pre-built note list, starting `from` seconds into the sequence.
+   * Play a pre-built note list, starting `from` seconds into the sequence and
+   * stopping at `until` — a loop pass only ever queues its own bars.
    * `delay` pushes the music later on the audio clock so a count-in can run
    * first; `silent` schedules nothing, so the click can play on its own.
    * Returns the audio-clock time that sequence time `from` corresponds to.
    */
-  play(events: PlayEvent[], from = 0, opts: { silent?: boolean; delay?: number } = {}): number {
+  play(events: PlayEvent[], from = 0, opts: { silent?: boolean; delay?: number; until?: number } = {}): number {
     const ctx = this.ensure();
     const base = ctx.currentTime + 0.08 + Math.max(0, opts.delay ?? 0);
     if (opts.silent) return base;
+    const until = opts.until ?? Infinity;
     for (const ev of events) {
       if (ev.time + ev.duration < from - 0.02) continue;
+      if (ev.time >= until) continue;
       const offset = Math.max(0, ev.time - from);
       this.note(ev.midi, base + offset, ev.duration, ev.hand === 'L' ? 0.62 : 0.78);
     }
