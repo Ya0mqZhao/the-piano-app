@@ -45,10 +45,8 @@ export const PIECE_CARDS: PieceCard[] = [
     exam: 'ABRSM Grade 8 · 2025 & 2026 · List A, No. 1',
     blurb:
       'The third movement of K. 331: an A-minor rondo that keeps breaking into march, with the Turkish episode in A major and its drumming repeated chords. The syllabus asks for it “with first, third and final repeat”, so those repeats stay in.',
-    meta: 'A minor · 2/4 · 127 bars · 2:45 on ABRSM’s recording',
-    ready: false,
-    pending:
-      'Sourced, not yet built. Mozart is public domain, so I already have the Mutopia engraving parsed into 127 bars of note data — what is missing is the section map and the step briefs, which I want to take from the engraving rather than guess. Nothing to send me for this one.',
+    meta: 'A minor · 2/4 · 127 bars · target 93 bpm (ABRSM recording 2:45)',
+    ready: true,
     links: [
       {
         label: 'ABRSM’s own recording · 2:45',
