@@ -110,6 +110,9 @@ export function usePlayback(piece: Piece, opts: Options) {
             break;
           }
         }
+        // the schedule starts a lookahead early, so right after a loop restart t
+        // sits a hair before the loop's first bar: show that bar, not the one before
+        if (loopFrom != null && b < loopFrom - 1) b = loopFrom - 1;
         if (b !== lastBar.current) {
           lastBar.current = b;
           setCurrentBar(b);
