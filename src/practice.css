@@ -6,6 +6,12 @@
   display: block;
 }
 
+/* The score roll is as wide as the piece; it scrolls inside .roll-wrap, so the
+   tutorial column has to be allowed to shrink rather than stretch the page. */
+.tutorial-main {
+  min-width: 0;
+}
+
 .transport-row {
   display: flex;
   align-items: center;
