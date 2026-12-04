@@ -59,8 +59,34 @@ const CHUNK = 4;
 export function photoCourse(pages: OmrResult[], name: string): Course {
   const measures = pages.flatMap((p) => p.piece.measures);
   const bars = measures.length;
-  const key = pages.find((p) => p.piece.key !== 'C')?.piece.key ?? pages[0]?.piece.key ?? 'C';
-  const beatsPerBar = pages[0]?.piece.beatsPerBar ?? 4;
+
+  /* One misread page shouldn't set the metre or the key of a whole piece: take
+     what most of the pages agree on. */
+  const mode = <T,>(values: T[], fallback: T): T => {
+    const counts = new Map<T, number>();
+    for (const v of values) counts.set(v, (counts.get(v) ?? 0) + 1);
+    let best = fallback;
+    let bestCount = 0;
+    for (const [value, count] of counts) {
+      if (count > bestCount) {
+        best = value;
+        bestCount = count;
+      }
+    }
+    return best;
+  };
+
+  const beatsPerBar = mode(pages.map((p) => p.piece.beatsPerBar), 4);
+  const key = mode(pages.map((p) => p.piece.key), pages[0]?.piece.key ?? 'C');
+
+  /* Progress is keyed by what the score actually contains, so ticks from one
+     photographed piece never appear on the next one. */
+  const totalNotes = measures.reduce((n, m) => n + m.notes.length, 0);
+  let hash = 0;
+  for (const m of measures) {
+    for (const n of m.notes) hash = (Math.imul(hash, 31) + n.midi * 17 + Math.round(n.beat * 4)) | 0;
+  }
+  const id = `photo-${bars}b${totalNotes}n${(hash >>> 0).toString(36)}`;
 
   const piece: Piece = { title: name, source: 'photo', key, beatsPerBar, measures };
 
@@ -73,11 +99,16 @@ export function photoCourse(pages: OmrResult[], name: string): Course {
 
   for (let from = 1; from <= bars; from += CHUNK) {
     const to = Math.min(bars, from + CHUNK - 1);
-    const id = `photo-${from}`;
+    const sectionId = `${id}-${from}`;
     const label = `Bars ${from}–${to}`;
 
+    /* a page with one staff has nothing for the other hand; don't offer an empty step */
+    const within = measures.slice(from - 1, to);
+    const hasLeft = within.some((m) => m.notes.some((n) => n.hand === 'L'));
+    const hasRight = within.some((m) => m.notes.some((n) => n.hand === 'R'));
+
     sections.push({
-      id,
+      id: sectionId,
       name: label,
       from,
       to,
@@ -88,29 +119,33 @@ export function photoCourse(pages: OmrResult[], name: string): Course {
         'Then the upper staff alone, watching which finger lands where. The fingers here are a suggestion; the keys are the ones the reader found.',
     });
 
+    if (hasLeft) {
+      steps.push({
+        id: `${sectionId}-left`,
+        sectionId,
+        title: 'Left hand alone',
+        from,
+        to,
+        hand: 'L',
+        bpm: 60,
+        brief: `Bars ${from}–${to}, lower staff only. Slow enough to see every key. Where the reader missed a bass note, add it from your copy rather than skipping the beat.`,
+      });
+    }
+    if (hasRight) {
+      steps.push({
+        id: `${sectionId}-right`,
+        sectionId,
+        title: 'Right hand alone',
+        from,
+        to,
+        hand: 'R',
+        bpm: 60,
+        brief: `Bars ${from}–${to}, upper staff only. Find the shape of the line before the left hand joins it; the notes are the reader's, the fingers are yours to choose.`,
+      });
+    }
     steps.push({
-      id: `${id}-left`,
-      sectionId: id,
-      title: 'Left hand alone',
-      from,
-      to,
-      hand: 'L',
-      bpm: 60,
-      brief: `Bars ${from}–${to}, lower staff only. Slow enough to see every key. Where the reader missed a bass note, add it from your copy rather than skipping the beat.`,
-    });
-    steps.push({
-      id: `${id}-right`,
-      sectionId: id,
-      title: 'Right hand alone',
-      from,
-      to,
-      hand: 'R',
-      bpm: 60,
-      brief: `Bars ${from}–${to}, upper staff only. Find the shape of the line before the left hand joins it; the notes are the reader's, the fingers are yours to choose.`,
-    });
-    steps.push({
-      id: `${id}-both`,
-      sectionId: id,
+      id: `${sectionId}-both`,
+      sectionId,
       title: 'Both hands',
       from,
       to,
@@ -138,12 +173,12 @@ export function photoCourse(pages: OmrResult[], name: string): Course {
   };
 
   return {
-    id: 'photo',
+    id,
     meta,
     sections,
     steps,
     build: () => piece,
     noteLabel: labelFor(key),
-    storageKey: 'photo-tutorial-progress',
+    storageKey: `${id}-progress`,
   };
 }

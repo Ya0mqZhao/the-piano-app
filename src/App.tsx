@@ -9,8 +9,8 @@ export default function App() {
   const [photo, setPhoto] = useState<Course | null>(null);
   const course = started ? courseFor(started) : null;
 
-  if (photo) return <Tutorial course={photo} onRestart={() => setPhoto(null)} />;
-  if (course) return <Tutorial course={course} onRestart={() => setStarted(null)} />;
+  if (photo) return <Tutorial key={photo.id} course={photo} onRestart={() => setPhoto(null)} />;
+  if (course) return <Tutorial key={course.id} course={course} onRestart={() => setStarted(null)} />;
 
   return (
     <div className="app landing">
