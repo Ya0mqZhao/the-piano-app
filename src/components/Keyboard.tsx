@@ -8,6 +8,8 @@ type Props = {
   active: Map<number, { hand: Hand; finger?: number }>;
   spans: HandSpan[];
   onPress: (midi: number) => void;
+  /** the course's own spelling, so a flat key stays a flat */
+  noteLabel: (midi: number) => string;
 };
 
 export function whiteKeysInRange(low: number, high: number): number[] {
@@ -22,7 +24,7 @@ function whiteIndexBelow(midi: number, index: Map<number, number>): number {
   return index.get(m) ?? 0;
 }
 
-export function Keyboard({ low, high, active, spans, onPress }: Props) {
+export function Keyboard({ low, high, active, spans, onPress, noteLabel }: Props) {
   const whites = whiteKeysInRange(low, high);
   const index = new Map<number, number>();
   whites.forEach((m, i) => index.set(m, i));
@@ -43,7 +45,7 @@ export function Keyboard({ low, high, active, spans, onPress }: Props) {
           return (
             <div key={span.hand} className={`span-brace ${span.hand}`} style={{ left: `${left}%`, width: `${width}%` }}>
               <span className="span-label">
-                {span.hand === 'L' ? 'left hand' : 'right hand'} · {midiToName(span.low)}–{midiToName(span.high)}
+                {span.hand === 'L' ? 'left hand' : 'right hand'} · {noteLabel(span.low)}–{noteLabel(span.high)}
               </span>
             </div>
           );
@@ -92,7 +94,7 @@ export function Keyboard({ low, high, active, spans, onPress }: Props) {
                 e.preventDefault();
                 onPress(midi);
               }}
-              aria-label={midiToName(midi)}
+              aria-label={noteLabel(midi)}
             >
               {hit && (
                 <span className={`key-badge ${hit.hand}`}>

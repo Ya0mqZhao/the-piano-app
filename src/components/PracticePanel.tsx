@@ -31,6 +31,7 @@ export function PracticePanel({
   range,
   spans,
   activeMidis,
+  noteLabel,
 }: {
   step: Step;
   playing: boolean;
@@ -57,6 +58,7 @@ export function PracticePanel({
   range: { low: number; high: number };
   spans: HandSpan[];
   activeMidis: Map<number, { hand: Hand; finger?: number }>;
+  noteLabel: (midi: number) => string;
 }) {
   return (
     <section className="panel practice-panel">
@@ -97,6 +99,7 @@ export function PracticePanel({
         active={activeMidis}
         spans={spans}
         onPress={(midi: number) => engine.note(midi, engine.now(), 0.9, 0.7)}
+        noteLabel={noteLabel}
       />
 
       <div className="legend">
